@@ -14,6 +14,8 @@ The [builder](scripts/build.py) verifies the archive for [Iosevka 34.4.0](https:
 
 The generator produces 30 drawings. The main family uses the oblique shape for Italic. The companion uses the handwritten shape, called Cursive during generation. Both expose Italic in editor menus. The builder gives the companion its own names and uses the same Upright data in both families.
 
+The release workflow builds the five widths in parallel. Each job runs `scripts/build.py all --width <width>` and produces eight TTFs from six drawings. The release job merges the five outputs and runs `make check PREBUILT_FONTS=1` from the repository root. This skips generation and still validates the entire collection before packaging, testing and deployment. Use `make check` for a normal local build.
+
 The [generator patch](src/iosevka.patch) connects the [cursive drawings](src/cursive.mjs), [mathematical italics in upright faces](src/math-cursive.mjs), [compact accents](src/compact-accents.mjs) and [cell fitting](src/cell-edges.mjs). No previous release is needed.
 
 ## Iterate on a drawing

@@ -61,6 +61,11 @@ class Face:
 FACES = tuple(Face(family, w, s) for family in FAMILIES for w in WIDTHS for s in STYLES)
 
 
+def drawings_for_width(width=None):
+    """Generate each shared upright once, for one width or the full collection."""
+    return tuple(dict.fromkeys(face.drawing for face in FACES if width is None or face.width == width))
+
+
 def write_face(face):
     # The release workflow reads VERSION before installing the build dependencies.
     from fontTools.ttLib import TTFont
@@ -152,14 +157,17 @@ def prepare():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=("regular", "proof", "bold-proof", "cursive-trial", "all"))
+    parser.add_argument("--width", choices=WIDTHS, help="Build just this width of both families with 'all'")
     parser.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args()
+    if args.width and args.stage != "all":
+        parser.error("--width requires the 'all' stage")
     drawings = {
         "regular": ("Regular",),
         "proof": PROOF,
         "bold-proof": ("UltraCondensedBoldItalic",),
         "cursive-trial": ("Cursive", "UltraCondensedCursive", "UltraCondensedBoldCursive"),
-        "all": list(dict.fromkeys(face.drawing for face in FACES)),
+        "all": drawings_for_width(args.width),
     }[args.stage]
     CACHE.mkdir(exist_ok=True)
     with (CACHE / "build.lock").open("a") as lock:

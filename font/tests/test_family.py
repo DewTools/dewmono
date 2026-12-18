@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from build import FACES, ROOT, VERSION, WIDTHS
+from build import FACES, ROOT, VERSION, WIDTHS, drawings_for_width
 from validate import ACCENTS, inventory, repertoire
 
 
@@ -31,6 +31,17 @@ class FamilyTest(unittest.TestCase):
         for f in FACES:
             self.assertEqual("Cursive" in f.drawing, f.companion and "Italic" in f.style)
         inventory(self.records, self.faces)
+
+    def test_width_builds(self):
+        merged = []
+        for width in WIDTHS:
+            drawings = drawings_for_width(width)
+            self.assertEqual(len(drawings), 6)
+            faces = [f for f in FACES if f.drawing in drawings]
+            self.assertEqual(faces, [f for f in FACES if f.width == width])
+            self.assertEqual(len(faces), 8)
+            merged.extend(drawings)
+        self.assertCountEqual(merged, drawings_for_width())
 
     def test_missing_face(self):
         with self.assertRaisesRegex(ValueError, "Missing faces"):

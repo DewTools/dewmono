@@ -10,7 +10,9 @@ build: fonts
 fonts:
 	uv sync --project font --locked --python 3.12
 	$(PYTHON) -m unittest discover -s font/tests
+ifneq ($(PREBUILT_FONTS),1)
 	$(PYTHON) font/scripts/build.py all --jobs $(JOBS)
+endif
 	$(PYTHON) font/scripts/validate.py
 	$(PYTHON) font/scripts/package.py
 

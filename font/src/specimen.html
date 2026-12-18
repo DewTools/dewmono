@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dew Mono · Type specimen</title>
+<style>
+  :root { --ink:#192421; --paper:#f8f6ef; --accent:#006558; --line:#b6bdb5; color-scheme:light }
+  :root.dark { --ink:#f8f6ef; --paper:#142623; --accent:#8ee5c2; --line:#57706a; color-scheme:dark }
+  * { box-sizing:border-box }
+  body { margin:0 auto; max-width:1376px; padding:32px 5vw 60px; color:var(--ink); background:var(--paper);
+    font:16px/1.5 Dew,monospace; font-synthesis:none; accent-color:var(--accent) }
+  header, form, label { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+  header { justify-content:space-between; padding-bottom:22px; border-bottom:2px solid }
+  h1 { margin:0; font-size:clamp(28px,4vw,48px); line-height:1 }
+  h1 i, output { color:var(--accent) }
+  button, select { font:inherit; border:1px solid var(--line); padding:6px 12px; color:inherit; background:var(--paper); border-radius:3px; cursor:pointer }
+  button:hover, select:hover { border-color:var(--accent) }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:3px }
+  form { gap:16px 32px; padding:22px 0 }
+  input { margin:0; cursor:pointer; width:17px; height:17px }
+  input[type=range] { width:clamp(95px,14vw,200px) }
+  output { min-width:5ch }
+  #sample { width:100%; display:block; min-height:4em; resize:vertical; padding:14px 18px; border:1px solid var(--line);
+    font:inherit; color:inherit; background:transparent; border-radius:3px }
+  #sampleLabel { margin-bottom:6px }
+  #faces { margin-top:26px }
+  section { border-top:1px solid var(--line); padding:18px 0 22px }
+  h2, #sampleLabel { margin-top:0; font-size:14px; font-weight:normal; color:var(--accent) }
+  h2 { display:flex; justify-content:space-between; margin-bottom:8px }
+  pre { margin:0; font:var(--size,42px)/1.32 var(--family,Dew),monospace; white-space:pre-wrap;
+    overflow-wrap:anywhere; font-feature-settings: "TXTR" var(--heal,0), "calt" var(--liga,0) }
+  .ital { font-style:italic }
+  .bold { font-weight:700 }
+  #error { color:var(--accent) }
+  @media(max-width:620px) { body { padding-top:22px } form { gap:14px 20px } }
+</style>
+<header>
+  <h1>Dew <i>Mono</i></h1>
+  <button id="theme" type="button" aria-pressed="false">Dark paper</button>
+</header>
+<form onsubmit="return false">
+  <label>Width <select id="width">
+    <option value="">Normal</option><option>SemiCondensed</option><option>Condensed</option>
+    <option>ExtraCondensed</option><option>UltraCondensed</option>
+  </select></label>
+  <label>Size <input id="size" type="range" min="10" max="96" value="42"><output for="size"></output></label>
+  <label><input id="heal" type="checkbox">Healing</label>
+  <label><input id="liga" type="checkbox">Ligatures</label>
+  <button type="reset">Reset</button>
+</form>
+<label id="sampleLabel" for="sample">Edit the sample</label>
+<textarea spellcheck="false" id="sample" rows="1">const firstLight = sky.find(h => h.sunrise)</textarea>
+<div role="alert" id="error"></div>
+<main id="faces">
+  <section><h2>Regular <span>400</span></h2><pre></pre></section>
+  <section><h2>Italic <span>400</span></h2><pre class="ital"></pre></section>
+  <section><h2>Bold <span>700</span></h2><pre class="bold"></pre></section>
+  <section><h2>Bold Italic <span>700</span></h2><pre class="bold ital"></pre></section>
+</main>
+<script>
+  const root = document.documentElement;
+  const get = id => document.getElementById(id);
+  const size = get('size');
+  const width = get('width');
+  const sample = get('sample');
+  size.defaultValue = Math.max(16, Math.min(42, Math.floor(innerWidth / 30)));
+  const sheet = document.head.appendChild(document.createElement('style'));
+  for (const {value: cut} of width.options) {
+    for (const style of ['', 'Italic', 'Bold', 'BoldItalic']) {
+      const file = (cut + style) || 'Regular';
+      sheet.sheet.insertRule(`@font-face {
+        font-family:Dew${cut}; src:url("ttf/DewMono-${file}.ttf") format("truetype");
+        font-style:${style.includes('Italic') ? 'italic' : 'normal'};
+        font-weight:${style.includes('Bold') ? 700 : 400};
+      }`);
+    }
+  }
+  function update() {
+    document.querySelector('output').value = size.value + ' px';
+    root.style.setProperty('--family', 'Dew' + width.value);
+    root.style.setProperty('--size', size.value + 'px');
+    for (const id of ['heal','liga']) root.style.setProperty('--' + id, Number(get(id).checked));
+  }
+  function compose() {
+    for (const line of document.querySelectorAll('pre')) line.textContent = sample.value;
+  }
+  document.fonts.addEventListener('loadingerror', () => {
+    get('error').textContent = 'Could not load a font. Extract the entire ZIP and keep the ttf folder beside this file.';
+  });
+  document.querySelector('form').addEventListener('input', update);
+  document.querySelector('form').addEventListener('reset', () => {
+    sample.value = sample.defaultValue;
+    compose();
+    requestAnimationFrame(update);
+  });
+  get('theme').onclick = () => {
+    get('theme').setAttribute('aria-pressed', root.classList.toggle('dark'));
+  };
+  sample.addEventListener('input', compose);
+  update();
+  compose();
+</script>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Dew Mono application proof</title>
+<link rel="stylesheet" href="/deps/codemirror/lib/codemirror.css">
+<style>
+body { margin: 20px; background: white; color: black; }
+#terminal { width: 720px; height: 128px; }
+.CodeMirror { width: 720px; height: 80px; font-size: 16px; }
+</style>
+<script src="/deps/codemirror/lib/codemirror.js"></script>
+<script src="/deps/libapps/hterm/dist/js/hterm_all.js"></script>
+<textarea id="source">first refresh diff minimum observer ŕ ś ṥ Ấ Ǘ  async jolly k á ḯ ĺ</textarea>
+<div id="terminal"></div>
+<script>
+const word = document.querySelector("#source").value;
+const faceRules = [
+  ["UltraCondensed", "normal", 400], ["UltraCondensedItalic", "italic", 400],
+  ["UltraCondensedBold", "normal", 700], ["UltraCondensedBoldItalic", "italic", 700]
+].map(([face, style, weight]) => `@font-face {
+ font-family: "Dew Mono UltraCondensed";
+ src: url("${location.origin}/ttf/DewMono-${face}.ttf") format("truetype");
+ font-style: ${style}; font-weight: ${weight};
+}`).join("\n");
+const style = document.head.appendChild(document.createElement("style"));
+style.textContent = faceRules + '.CodeMirror {font-family:"Dew Mono UltraCondensed";font-synthesis:none;font-style:italic}';
+const editor = CodeMirror.fromTextArea(document.querySelector("#source"), {lineNumbers:false});
+let term;
+window.ready = new Promise(resolve => lib.init(() => {
+  term = new hterm.Terminal();
+  term.onTerminalReady = async () => {
+    const prefs = term.prefs_;
+    prefs.set("font-family", "Dew Mono UltraCondensed");
+    prefs.set("font-size", 16);
+    prefs.set("enable-bold", true);
+    prefs.set("foreground-color", "#000000");
+    prefs.set("background-color", "#ffffff");
+    await setHealing(false);
+    await document.fonts.load('italic 16px "Dew Mono UltraCondensed"');
+    for (const desc of ['16px', 'italic 16px', 'italic bold 16px']) {
+      await term.getDocument().fonts.load(desc + ' "Dew Mono UltraCondensed"');
+    }
+    term.setFontSize(16);
+    term.setCursorVisible(false);
+    term.io.print("\x1b[3m" + word + "\x1b[0m\r\n\x1b[1;3m" + word + "\x1b[0m");
+    editor.refresh();
+    window.termReady = true;
+    resolve();
+  };
+  term.decorate(document.querySelector("#terminal"));
+}));
+async function setHealing(enabled) {
+  const features = '"TXTR" ' + Number(enabled) + ', "calt" 0';
+  editor.getWrapperElement().style.fontFeatureSettings = features;
+  term.prefs_.set("user-css-text", faceRules + 'x-screen { font-synthesis:none; font-feature-settings:' + features + '}');
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+</script>

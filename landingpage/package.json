@@ -1,0 +1,50 @@
+{
+  "name": "dew-mono-landing",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "test": "node --test tests/*.test.ts",
+    "test:browser": "node tests/browser.ts",
+    "test:preview": "node tests/preview.ts",
+    "dev:worker": "wrangler dev --local",
+    "deploy:check": "wrangler deploy --dry-run --outdir .cache/worker",
+    "deploy:built": "wrangler deploy",
+    "deploy": "npm run build && npm run deploy:built"
+  },
+  "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-go": "6.0.1",
+    "@codemirror/lang-javascript": "6.2.5",
+    "@codemirror/lang-python": "6.2.1",
+    "@codemirror/lang-rust": "6.0.2",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3",
+    "@lezer/highlight": "1.2.5",
+    "@solidjs/web": "2.0.4",
+    "@ui-sdk/core": "0.1.0-beta.25",
+    "@ui-sdk/solid": "0.1.0-beta.25",
+    "diff": "9.0.0",
+    "solid-js": "2.0.4"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "3.0.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.12",
+    "fflate": "0.8.4",
+    "fontkit": "3.1.1",
+    "playwright-core": "1.65.2",
+    "smol-toml": "1.9.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "vite": "8.4.4",
+    "wawoff2": "2.0.1",
+    "wrangler": "4.176.0"
+  }
+}

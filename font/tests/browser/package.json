@@ -1,0 +1,9 @@
+{
+  "name": "dew-mono-font-proof",
+  "private": true,
+  "dependencies": {
+    "codemirror": "5.65.21",
+    "libapps": "1.70.0",
+    "playwright-core": "1.65.2"
+  }
+}

@@ -1,0 +1,26 @@
+# Dew Mono landing page
+
+The SolidJS and Vite site includes an editable code sample, two simulated terminals, width comparisons and a glyph viewer. All edits and commands stay in the browser.
+
+## Local development
+
+Run `make build` at the repository root first. For site-only work, you can instead put the matching ZIP from [GitHub Releases](https://github.com/DewTools/dewmono/releases) in `font/dist/` and run `npm ci` in this directory.
+
+From `landingpage/`, run `npm run dev` and open the URL Vite prints. The [font plan](../font/src/build-plan.toml) selects the version. Vite watches the plan, archive and `../font/dist/ttf/`. Valid local faces override packaged ones during development. The page labels differences and keeps the download linked to GitHub. With all 20 local TTFs and no ZIP, the page runs in preview mode without download links.
+
+Production builds verify the ZIP manifest, face records and TTF metadata, then generate 20 WOFF2 files. The cache in `.cache/woff2/` is keyed by the TTF contents. The Worker serves the site, web fonts, installation guide and license notices. Both download buttons use the GitHub Releases URL for `DEW_RELEASE_TAG`, which defaults to the version tag from the plan.
+
+## Checks and Workers
+
+```sh
+npm run build
+npm test
+npm run test:preview
+npm run test:browser
+npm run deploy:check
+npm run dev:worker -- --ip 127.0.0.1 --port 8793
+```
+
+The browser checks use headless Chrome. Set `CHROME_BIN` to the executable if needed. To test the local Worker in a second terminal, run `DEW_TEST_URL=http://127.0.0.1:8793 npm run test:browser`. Set `DEW_EVIDENCE` to a directory to save screenshots and shaping measurements.
+
+The [release workflow](../.github/workflows/release.yml) deploys the checked `dist/` directory using [Wrangler](wrangler.jsonc). For a manual deployment, set `DEW_RELEASE_TAG` to the published tag matching your archive and run `npm run deploy` in an authenticated Cloudflare session.

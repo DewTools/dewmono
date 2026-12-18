@@ -1,0 +1,47 @@
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { compress } from "wawoff2";
+import { family, hash } from "./family.ts";
+
+export function downloadUrl(version: string, tag = "v" + version) {
+  const base = "v" + version;
+  if (tag !== base && !(tag.startsWith(base) && /^-build\.\d+$/.test(tag.slice(base.length)))) {
+    throw Error("Release tag " + tag + " does not match Dew Mono " + version);
+  }
+  return `https://github.com/DewTools/dewmono/releases/download/${tag}/DewMono-${version}.zip`;
+}
+
+export async function webfonts(root: string, dev: boolean, cache = ".cache/woff2") {
+  const { version, release, selected } = family(root, dev);
+  mkdirSync(cache, { recursive: true });
+  const assets = new Map<string, Uint8Array>();
+  const store = (file: string, bytes: Uint8Array) => {
+    const path = "assets/" + hash(bytes).slice(0, 16) + "/" + file;
+    assets.set(path, bytes);
+    return "/" + path;
+  };
+  const download = release ? downloadUrl(version, process.env.DEW_RELEASE_TAG) : null;
+  const notes = Object.entries(release?.notes ?? {}).map(([file, bytes]) => ({
+    file,
+    url: store(file, bytes),
+  }));
+  const faces = [];
+  for (const { bytes, sha, width, cell, suffix, style, italic, weight, preview } of selected) {
+    const path = join(cache, sha + ".woff2");
+    if (!existsSync(path)) {
+      const tmp = path + "." + process.pid;
+      writeFileSync(tmp, await compress(bytes));
+      renameSync(tmp, path);
+    }
+    const url = store("DewMono-" + suffix + ".woff2", readFileSync(path));
+    faces.push({ width, cell, style, italic, weight, preview, url });
+  }
+  const css = faces
+    .map(
+      (f) =>
+        `@font-face{font-family:Dew${f.width};font-weight:${f.weight};font-style:${f.italic ? "italic" : "normal"};font-display:swap;src:url("${f.url}") format("woff2")}`,
+    )
+    .join("\n");
+  return { assets, css, meta: { version, download, notes, faces } };
+}
+export type Specimen = Awaited<ReturnType<typeof webfonts>>["meta"];

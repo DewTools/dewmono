@@ -1,0 +1,243 @@
+--- a/packages/font-glyphs/src/letter/latin/lower-r.ptl
++++ b/packages/font-glyphs/src/letter/latin/lower-r.ptl
+@@ -2,6 +2,8 @@
+ 
+ import [mix linreg clamp fallback SuffixCfg] from "@iosevka/util"
+ import [MathSansSerif] from "@iosevka/glyph/relation"
++
++import [drawCursiveR] from "../../../cursive.mjs"
+ 
+ glyph-module
+ 
+@@ -207,7 +209,9 @@
+ 			define [object setMarks] : RDim df mode
+ 			include : setMarks doTS XH 0
+ 
+-			include : F df mode doTS doBS
++			if (para.isItalic && !doTS && !doBS && F === CompactShape)
++			: then : drawCursiveR currentGlyph df.width XH Stroke para.dewMath
++			: else : include : F df mode doTS doBS
+ 
+ 		create-glyph "rLongLeg.\(suffix)" : glyph-proc
+ 			set-width df.width
+--- a/packages/font-glyphs/src/letter/latin/s.ptl
++++ b/packages/font-glyphs/src/letter/latin/s.ptl
+@@ -4,0 +5,2 @@
++
++import [drawCursiveS] from "../../../cursive.mjs"
+@@ -239 +241,3 @@
+-			include : SmallSStrokeImpl df XH 0 doTS doBS sw EssLower
++			if (para.isItalic && !doTS && !doBS)
++			: then : drawCursiveS currentGlyph df.width XH sw para.dewMath
++			: else : include : SmallSStrokeImpl df XH 0 doTS doBS sw EssLower
+--- a/packages/font-glyphs/src/letter/latin/lower-f.ptl
++++ b/packages/font-glyphs/src/letter/latin/lower-f.ptl
+@@ -4,0 +5,2 @@
++
++import [drawCursiveF] from "../../../cursive.mjs"
+@@ -207 +209,3 @@
+-		create-glyph "f.\(suffix)" : glyph-proc
++		local looped : para.isItalic && suffix === "flatHookSeriflessCrossbarAtXHeight"
++		local hookBase : if looped "f.dewTailless" "f.\(suffix)"
++		create-glyph hookBase : glyph-proc
+@@ -212,0 +217,9 @@
++		if looped : create-glyph "f.\(suffix)" : glyph-proc
++			set-width df.width
++			include : df.markSet.bp
++			include : LeaningAnchor.Above.Hook (df.width * 0.30) (df.width * 0.74)
++			set-base-anchor 'overlay' (df.width * 0.36) (yBar / 2)
++			drawCursiveF currentGlyph df.width XH Ascender Descender Stroke para.dewMath
++			currentGlyph.copyBaseAnchorIfAbsent 'leaningAbove' 'above'
++
++		# The phonetic hook needs its own tailless base and attachment anchor.
+@@ -214 +227 @@
+-			include [refer-glyph "f.\(suffix)"] AS_BASE ALSO_METRICS
++			include [refer-glyph hookBase] AS_BASE ALSO_METRICS
+--- a/packages/font-glyphs/src/auto-build/accents.ptl
++++ b/packages/font-glyphs/src/auto-build/accents.ptl
+@@ -4,6 +4,8 @@
+ import [Dotless AnyDerivingCv DotlessOrNot getGrTree CvDecompose LeaningMark LeaningMarkSpacer] from "@iosevka/glyph/relation"
+ import [fallback ArrayUtil MatchUtil constant] from "@iosevka/util"
+ import as UnicodeKnowledge from "../meta/unicode-knowledge.mjs"
++
++import [drawCompactAccents] from "../../compact-accents.mjs"
+ 
+ extern Map
+ extern Set
+@@ -75,6 +77,7 @@
+ 
+ 	define construction : glyph-proc
+ 		include s_parts.0 AS_BASE ALSO_METRICS
++		if [drawCompactAccents currentGlyph s_code glyphStore] : return nothing
+ 		local nonTrivial : AnyDerivingCv.hasNonDerivingVariants s_parts.0
+ 		foreach part [items-of : s_parts.slice 1] : if part : begin
+ 			include part
+--- a/packages/font-otl/src/gsub-locl.ptl
++++ b/packages/font-otl/src/gsub-locl.ptl
+@@ -132,7 +132,7 @@
+ 			local gn : glyphStore.queryNameByUnicode u
+ 			local g : glyphStore.queryByNameEnsured gn
+ 			local decomp : CvDecompose.get g
+-			set decompositionSubstitutions.(gn) decomp
++			if decomp : set decompositionSubstitutions.(gn) decomp
+ 
+ 		loclVIT.addLookup : gsub.createLookup
+ 			.type 'gsub_chaining'
+--- a/verdafile.mjs
++++ b/verdafile.mjs
+@@ -654,6 +654,11 @@
+ //////              Font Distribution                //////
+ ///////////////////////////////////////////////////////////
+ 
++// Build a named face without rebuilding the other widths.
++task.group("dew-face", async (target, suffix) => {
++	await target.need(DistUnhintedTTF("DewMono", makeFileName("DewMono", suffix)));
++});
++
+ // Group-level entry points
+ const _Entry_GroupContents = task.group("contents", async (target, gr) => {
+ 	await target.need(Entry_GroupFonts(gr), Entry_GroupUnhintedFonts(gr));
+--- a/packages/font-glyphs/src/letter/shared.ptl
++++ b/packages/font-glyphs/src/letter/shared.ptl
+@@ -2,0 +3,2 @@
++import [drawShortExit] from "../../cursive.mjs"
++import [drawCompactAccents] from "../../compact-accents.mjs"
+@@ -27,0 +30 @@
++			if [drawCompactAccents currentGlyph u glyphStore] : return nothing
+@@ -157,0 +161,2 @@
++		if (para.isItalic && x === RightSB && high - low > 200) : return : glyph-proc
++			drawShortExit currentGlyph x low high [HSwToV sw] sw para.dewMath
+@@ -1045 +1050 @@
+-				arcvh
++				arcvh.superness 2.275
+--- a/packages/font-glyphs/src/meta/unicode-knowledge.ptl
++++ b/packages/font-glyphs/src/meta/unicode-knowledge.ptl
+@@ -114,7 +114,7 @@
+ 	0x197  { 'I' 'barOver' }
+ 	0x19A  { 'l' 'barOver' }
+ 	0x1BB  { 'two.lnum' 'hStrike' }
+-	0x1FA  { 'ARing' 'acuteAbove' }
++	# Use canonical A + ring + acute for the compact double accent in Dew Mono.
+ 	0x23A  { 'A' 'longSlash' }
+ 	0x23B  { 'C' 'longSlash' }
+ 	0x23C  { 'c' 'shortSlash' }
+--- a/packages/font-glyphs/src/meta/aesthetics.ptl
++++ b/packages/font-glyphs/src/meta/aesthetics.ptl
+@@ -259 +259 @@
+-	set fm.post.italicAngle       : Math.round (0 - para.slopeAngle)
++	set fm.post.italicAngle       : 0 - para.slopeAngle
+@@ -430 +430 @@
+-	superness                  2.275
++	superness                  2.88
+--- a/packages/font-glyphs/src/letter/greek/lower-sigma-final.ptl
++++ b/packages/font-glyphs/src/letter/greek/lower-sigma-final.ptl
+@@ -2,6 +2,8 @@
+ 
+ import [mix linreg clamp fallback] from "@iosevka/util"
+ import [DesignParameters] from "../../meta/aesthetics.mjs"
++
++import [drawNarrowSigma] from "../../../final-sigma.mjs"
+ 
+ glyph-module
+ 
+@@ -20,6 +22,7 @@
+ 
+ 	create-glyph 'grek/sigma/final' 0x3C2 : glyph-proc
+ 		include : MarkSet.p
++		if (Width <= 450) : return : drawNarrowSigma currentGlyph Width XH Descender Stroke
+ 		include : dispiro
+ 			widths.lhs
+ 			g4 RightSB (XH - Hook)
+--- a/packages/font-glyphs/src/letter/latin/lower-m.ptl
++++ b/packages/font-glyphs/src/letter/latin/lower-m.ptl
+@@ -1,5 +1,6 @@
+ $$include '../../meta/macros.ptl'
+ 
++import [fitCellEdges] from "../../../cell-edges.mjs"
+ import [mix fallback SuffixCfg] from "@iosevka/util"
+ import [MathSansSerif] from "@iosevka/glyph/relation"
+ 
+@@ -257,6 +258,7 @@
+ 			local df : include : dfM
+ 			include : df.markSet.e
+ 			include : mShapeBody df XH
++			if (para.isItalic && Width <= 450) : fitCellEdges currentGlyph df.width
+ 
+ 		if (!tailed) : begin
+ 			create-glyph "meng.\(suffix)" : glyph-proc
+--- a/packages/font-glyphs/src/auto-build/transformed.ptl
++++ b/packages/font-glyphs/src/auto-build/transformed.ptl
+@@ -1,6 +1,7 @@
+ ###### Automatic builds
+ $$include '../meta/macros.ptl'
+ 
++import [fitCellEdges isCellLetter] from "../../cell-edges.mjs"
+ import [linreg clamp mix fallback] from "@iosevka/util"
+ import [getGrTree IsSuperscript IsSubscript AnyCvOrCherryPicking] from "@iosevka/glyph/relation"
+ import [AnyLocalizedForm DotlessOrNot CvDecompose MathSansSerif] from "@iosevka/glyph/relation"
+@@ -318,6 +319,7 @@
+ 						if extL : begin
+ 							local shift : (glyphT.advanceWidth - Width) * extL / (extL + extR)
+ 							currentGlyph.applyTransform [Translate (-shift) 0] true
++						if (para.isItalic && [isCellLetter glyphid]) : fitCellEdges currentGlyph Width
+ 
+ 		### Do NOT need this, as texture variants are applied AFTER cv/ss
+ 		# link-relations relSets
+--- a/packages/font-glyphs/src/letter/latin/lower-il.ptl
++++ b/packages/font-glyphs/src/letter/latin/lower-il.ptl
+@@ -1,5 +1,6 @@
+ $$include '../../meta/macros.ptl'
+ 
++import [fitCellEdges] from "../../../cell-edges.mjs"
+ import [mix linreg clamp fallback] from "@iosevka/util"
+ import [Dotless MathSansSerif] from "@iosevka/glyph/relation"
+ 
+@@ -221,6 +222,7 @@
+ 			include : Body   df XH xMiddle
+ 			include : Marks  df XH xMiddle
+ 			include : Serifs df XH xMiddle
++			if (para.isItalic && Width <= 450) : fitCellEdges currentGlyph df.width
+ 
+ 		create-glyph "dotlessiCap.\(suffix)" : glyph-proc
+ 			local df : include : DivFrame adws
+--- a/packages/font-glyphs/src/common/derivatives.ptl
++++ b/packages/font-glyphs/src/common/derivatives.ptl
+@@ -4,0 +5,2 @@
++
++import [refineLetter] from "../../cursive.mjs"
+@@ -49,0 +52 @@
++			refineLetter currentGlyph name para.isItalic Metrics para.dewMath
+--- a/packages/font-glyphs/src/number/0.ptl
++++ b/packages/font-glyphs/src/number/0.ptl
+@@ -101 +101 @@
+-		local halfDotWidth : Math.max (DotRadius / 8) : Math.min DotRadius (CircleInnerWidth / 4)
++		local halfDotWidth : Math.max (DotRadius / 8) : Math.min (DotRadius * 0.8) (CircleInnerWidth / 4)
+@@ -103,2 +103,2 @@
+-			top / 2 + DotRadius
+-			top / 2 - DotRadius
++			top / 2 + DotRadius * 1.18
++			top / 2 - DotRadius * 1.18
+--- a/packages/font/src/naming/index.mjs
++++ b/packages/font/src/naming/index.mjs
+@@ -164 +164,2 @@
+-		font.head.fontRevision = ver.major + (ver.minor * 100 + ver.patch) / 10000;
++		const revision = ver.major + (ver.minor * 100 + ver.patch) / 10000;
++		font.head.fontRevision = Math.round(revision * 65536) / 65536;
+--- a/packages/font-glyphs/src/letter/latin/upper-g.ptl
++++ b/packages/font-glyphs/src/letter/latin/upper-g.ptl
+@@ -86 +86 @@
+-			toothlessRounded { BODY-TOOTHLESS-ROUNDED ArchDepthA     }
++			toothlessRounded { BODY-TOOTHLESS-ROUNDED (ArchDepthA * 0.44) }
+--- a/packages/font-glyphs/src/letter/latin/lower-y.ptl
++++ b/packages/font-glyphs/src/letter/latin/lower-y.ptl
+@@ -2,0 +3 @@
++import [drawYTail] from "../../../cursive.mjs"
+@@ -411 +412,3 @@
+-			include : hookShape XH Descender
++			if (para.isItalic && !para.dewMath && hookShape === CursiveYShape.FlatHook)
++			: then : drawYTail currentGlyph RightSB XH Descender [HSwToV Stroke] Stroke
++			: else : include : hookShape XH Descender
+--- a/packages/font-glyphs/src/auto-build/recursive-build.ptl
++++ b/packages/font-glyphs/src/auto-build/recursive-build.ptl
+@@ -13,0 +14 @@
++		set ps.dewMath (ps.isItalic && !para.isItalic)

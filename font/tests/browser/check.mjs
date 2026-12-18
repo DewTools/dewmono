@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { basename, dirname, join, resolve, extname, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { chromium } from "playwright-core";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, "../..");
+const project = await readFile(join(root, "pyproject.toml"), "utf8");
+const version = /^version = "([^"]+)"$/m.exec(project)[1];
+const evidence = join(root, "evidence", version);
+await mkdir(evidence, {recursive:true});
+const types = {".ttf":"font/ttf",".html":"text/html",".css":"text/css",".js":"application/javascript"};
+const fontHashes = new Map();
+const app = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, "http://localhost");
+    const route = decodeURIComponent(url.pathname);
+    let path;
+    if (route === "/") path = join(here, "proof.html");
+    for (const [prefix, directory] of [["/ttf/",join(root,"dist/ttf")], ["/deps/",join(here,"node_modules")]]) {
+      if (route.startsWith(prefix)) {
+        const candidate = resolve(directory, route.slice(prefix.length));
+        if (candidate.startsWith(directory + sep)) path = candidate;
+      }
+    }
+    if (!path) { res.writeHead(404).end(); return; }
+    const content = await readFile(path);
+    if (extname(path) === ".ttf") fontHashes.set(basename(path), createHash("sha256").update(content).digest("hex"));
+    res.writeHead(200, {"Content-Type": types[extname(path)] ?? "application/octet-stream"});
+    res.end(content);
+  } catch { res.writeHead(404).end(); }
+});
+await new Promise(resolve => app.listen(0, "127.0.0.1", resolve));
+let browser;
+try {
+  browser = await chromium.launch({executablePath:process.env.CHROME_BIN || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless:true});
+  const page = await browser.newPage({viewport:{width:800,height:360}, deviceScaleFactor:2});
+  const errors = [];
+  page.on("pageerror", err => { errors.push(err.message); console.error(err.message); });
+  await page.goto(`http://127.0.0.1:${app.address().port}/`);
+  await page.waitForFunction(() => window.termReady === true, null, {timeout:18000});
+  const frame = page.frames().find(f => f.parentFrame());
+  const rows = frame.locator("x-row").filter({hasText:"first refresh diff minimum"});
+  assert.equal(await rows.count(), 2);
+  const editor = page.locator(".CodeMirror-line").first();
+  const sampleText = await editor.innerText();
+  assert.deepEqual(await rows.allTextContents(), [sampleText, sampleText], "Terminal sample wrapped or changed");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("DOM.enable");
+  await cdp.send("CSS.enable");
+  const { root: doc } = await cdp.send("DOM.getDocument", {depth:-1,pierce:true});
+  async function platformFont(selector, nodeId) {
+    const node = await cdp.send("DOM.querySelector", {nodeId,selector});
+    const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", {nodeId:node.nodeId});
+    assert(fonts.length && fonts.every(f => f.isCustomFont && f.familyName.includes("Dew Mono")), JSON.stringify(fonts));
+    return fonts.map(f => f.postScriptName);
+  }
+  const iframe = await cdp.send("DOM.querySelector", {nodeId:doc.nodeId,selector:"iframe"});
+  const described = await cdp.send("DOM.describeNode", {nodeId:iframe.nodeId,depth:1,pierce:true});
+  const inner = described.node.contentDocument.nodeId;
+  const report = {version, sample:sampleText, chromium:browser.version(), editor:"CodeMirror 5.65.21", terminal:"hterm (libapps 1.70.0)", fontSizePx:16, features:{}};
+  const shots = [];
+  for (const enabled of [false, true]) {
+    await page.evaluate(v => setHealing(v), enabled);
+    const record = {};
+    for (const [label, element] of [["editor",editor],["italic",rows.nth(0)],["boldItalic",rows.nth(1)]]) {
+      const details = await element.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const child = el.querySelector("span") || el;
+        const cs = getComputedStyle(child);
+        return {width:range.getBoundingClientRect().width, lineHeight:cs.lineHeight, features:cs.fontFeatureSettings, style:cs.fontStyle, weight:cs.fontWeight};
+      });
+      // Record only the text region. Cursor and blink states must not affect the proof.
+      const bounds = await element.boundingBox();
+      const clip = {x:Math.floor(bounds.x),y:Math.floor(bounds.y),width:Math.ceil(details.width),height:Math.ceil(bounds.height)};
+      const data = await page.screenshot({clip});
+      if (enabled) assert(!data.equals(shots.shift()), label + " did not respond to TXTR");
+      else shots.push(data);
+      record[label] = details;
+    }
+    record.editor.fonts = await platformFont(".CodeMirror-line > span",doc.nodeId);
+    record.italic.fonts = await platformFont("x-row span[style*='italic']",inner);
+    record.boldItalic.fonts = await platformFont("x-row span[style*='bold']",inner);
+    for (const [label, expected, file] of [
+      ["editor", "Dew-Mono-UltraCondensed-Italic", "DewMono-UltraCondensedItalic.ttf"],
+      ["italic", "Dew-Mono-UltraCondensed-Italic", "DewMono-UltraCondensedItalic.ttf"],
+      ["boldItalic", "Dew-Mono-Bold-UltraCondensed-Italic", "DewMono-UltraCondensedBoldItalic.ttf"]
+    ]) {
+      assert.deepEqual(record[label].fonts, [expected]);
+      assert(fontHashes.has(file), "Missing font response for " + file);
+      record[label].file = file;
+      record[label].sha256 = fontHashes.get(file);
+    }
+    report.features[enabled ? "on" : "off"] = record;
+    await page.locator("#terminal").screenshot({path:join(evidence,`terminal-${enabled ? "on":"off"}.png`)});
+  }
+  const validated = JSON.parse(await readFile(join(evidence, "faces.json"), "utf8"));
+  for (const name of ["editor","italic","boldItalic"]) {
+    assert.equal(report.features.on[name].width, report.features.off[name].width);
+    const face = report.features.on[name];
+    assert.equal(face.sha256, validated.faces[face.file.slice(8, -4)].sha256);
+  }
+  // Open the same file a reader gets after extraction, without a web server.
+  const specimen = await browser.newPage({viewport:{width:1280, height:880}, offline:true});
+  specimen.on("pageerror", err => errors.push(err.message));
+  await specimen.goto(pathToFileURL(join(root, "dist/specimen.html")).href);
+  const sample = "first light   minimum   0O1il   ->";
+  await specimen.locator("#sample").fill(sample);
+  await specimen.locator("#heal").check();
+  await specimen.locator("#liga").check();
+  await specimen.locator("#theme").click();
+  report.specimen = {};
+  for (const cut of ["", "SemiCondensed", "Condensed", "ExtraCondensed", "UltraCondensed"]) {
+    await specimen.locator("#width").selectOption({value:cut});
+    const styles = await specimen.locator("pre").evaluateAll(async elements => {
+      await document.fonts.ready;
+      return Promise.all(elements.map(async el => {
+        const css = getComputedStyle(el);
+        const font = [css.fontStyle, css.fontWeight, css.fontSize, css.fontFamily].join(" ");
+        const fonts = await document.fonts.load(font, el.textContent);
+        return [el.textContent, fonts.map(f => [f.family, f.style, f.weight, f.status])];
+      }));
+    });
+    const expected = [["normal","400"],["italic","400"],["normal","700"],["italic","700"]];
+    assert.deepEqual(styles, expected.map(([slant, weight]) =>
+      [sample, [["Dew" + cut, slant, weight, "loaded"]]]));
+    report.specimen[cut || "Normal"] = styles.map(([, fonts]) => fonts[0]);
+  }
+  await specimen.locator("button[type=reset]").click();
+  await specimen.locator("#theme").click();
+  await specimen.waitForFunction(() => document.querySelector("pre").textContent.startsWith("const "));
+  await specimen.evaluate(() => document.fonts.ready);
+  await specimen.screenshot({path:join(evidence,"specimen.png"),fullPage:true});
+  await specimen.setViewportSize({width:375,height:720});
+  await specimen.reload();
+  assert.equal(await specimen.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.equal(await specimen.locator("#error").textContent(), "");
+  assert.deepEqual(errors,[]);
+  await writeFile(join(evidence,"applications.json"),JSON.stringify(report,null,2)+"\n");
+  console.log("CodeMirror and both hterm italic rows changed ink and held their widths.");
+} finally {
+  await browser?.close();
+  app.closeAllConnections();
+  app.close();
+}

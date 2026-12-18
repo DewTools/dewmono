@@ -1,0 +1,12 @@
+{
+  "$schema": "https://solid-ui.com/schema.json",
+  "style": "nova",
+  "tailwind": { "css": "src/app.css" },
+  "aliases": {
+    "components": "~/components",
+    "ui": "~/components/ui",
+    "lib": "~/lib",
+    "utils": "~/lib/utils",
+    "hooks": "~/hooks"
+  }
+}

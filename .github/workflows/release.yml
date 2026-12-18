@@ -1,0 +1,78 @@
+name: Release Dew Mono
+
+on:
+  push:
+    branches: [master]
+
+# Serialize pushes so each gets its own release and deployment.
+concurrency:
+  group: dewmono-production
+  queue: max
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: landingpage/package-lock.json
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.9"
+          require-checksums: true
+
+      - name: Select a release tag for this push
+        run: |
+          version=$(cd font && python3 -c 'from scripts.build import VERSION; print(VERSION)')
+          tag="v$version"
+          if git show-ref --verify --quiet "refs/tags/$tag" && [[ "$(git rev-list -1 "$tag")" != "$GITHUB_SHA" ]]; then
+            tag="$tag-build.$GITHUB_RUN_NUMBER"
+          fi
+          {
+            echo "DEW_RELEASE_TAG=$tag"
+            echo "ARCHIVE=DewMono-$version.zip"
+            echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)"
+          } >> "$GITHUB_ENV"
+
+      - name: Build and verify 20 fonts, the release ZIP and the Worker
+        run: make check JOBS=2
+
+      - name: Publish and verify the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$DEW_RELEASE_TAG"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            test "$(git rev-list -1 "$tag")" = "$GITHUB_SHA"
+          fi
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" "font/dist/$ARCHIVE" --target "$GITHUB_SHA" --latest \
+              --title "Dew Mono $tag" \
+              --notes "Download $ARCHIVE for all 20 TTFs, an offline specimen, installation instructions and checksums."
+          fi
+          gh release download "$tag" --pattern "$ARCHIVE" --output - | cmp - "font/dist/$ARCHIVE"
+
+      - name: Deploy the verified site to Cloudflare Workers
+        working-directory: landingpage
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [[ -z "$CLOUDFLARE_ACCOUNT_ID" && -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo "::warning::Worker deployment skipped. Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN."
+            echo "Fonts released. Worker deployment skipped because Cloudflare secrets are missing." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing Cloudflare account ID}"
+          : "${CLOUDFLARE_API_TOKEN:?Missing Cloudflare API token}"
+          npm run deploy:built

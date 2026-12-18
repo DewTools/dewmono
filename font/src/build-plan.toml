@@ -1,0 +1,68 @@
+[buildPlans.DewMono]
+family = "Dew Mono"
+spacing = "normal"
+serifs = "sans"
+noCvSs = true
+exportGlyphNames = true
+buildTextureFeature = true
+
+[buildPlans.DewMono.variants]
+inherits = "buildPlans.IoskeleyMono"
+
+[buildPlans.DewMono.variants.design]
+capital-c = "serifless"
+c = "serifless"
+capital-g = "toothless-rounded-serifless-hooked"
+
+[buildPlans.DewMono.variants.italic]
+a = "single-storey-top-cut-tailed"
+d = "tailed-serifless"
+e = "rounded"
+g = "single-storey-flat-hook-top-cut"
+h = "tailed-serifless"
+i = "tailed-serifed"
+k = "cursive-serifless"
+l = "tailed-serifed"
+n = "tailed-serifless"
+q = "tailed-serifless"
+u = "tailed-serifless"
+y = "cursive-flat-hook-serifless"
+
+[buildPlans.DewMono.metricOverride]
+# Let the sides turn gradually into flatter crowns.
+archDepth = 'blend(width, [450, 240], [600, 321])'
+smallArchDepth = 'blend(width, [450, 182], [600, 222])'
+
+[buildPlans.DewMono.weights]
+Regular = { shape = 400, menu = 400, css = 400 }
+Bold = { shape = 700, menu = 700, css = 700 }
+
+[buildPlans.DewMono.widths]
+Normal = { shape = 600, menu = 5, css = "normal" }
+SemiCondensed = { shape = 562, menu = 4, css = "semi-condensed" }
+Condensed = { shape = 525, menu = 3, css = "condensed" }
+ExtraCondensed = { shape = 488, menu = 2, css = "extra-condensed" }
+UltraCondensed = { shape = 450, menu = 1, css = "ultra-condensed" }
+
+[buildPlans.DewMono.slopes]
+inherits = "buildPlans.IoskeleyMono"
+
+[buildPlans.DewMono.namingOverride]
+version = "1.0.0"
+manufacturer = "Dew Mono project"
+description = "Dew Mono. Based on Ioskeley Mono and Iosevka."
+copyright = "Copyright 2015-2026 Renzhi Li, 2025 Ahmed Hatem, 2026 Dew Mono contributors."
+license = "SIL Open Font License, Version 1.1."
+licenseURL = "https://openfontlicense.org/"
+
+[buildPlans.DewMono.namingOverride.menuNameMap.width]
+1 = "UltraCondensed"
+2 = "ExtraCondensed"
+3 = "Condensed"
+4 = "SemiCondensed"
+
+[buildPlans.DewMono.namingOverride.menuNameMap.widthShort]
+1 = "UltraCondensed"
+2 = "ExtraCondensed"
+3 = "Condensed"
+4 = "SemiCondensed"

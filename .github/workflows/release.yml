@@ -76,7 +76,6 @@ jobs:
           fi
           {
             echo "DEW_RELEASE_TAG=$tag"
-            echo "ARCHIVE=DewMono-$version.zip"
             echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)"
           } >> "$GITHUB_ENV"
 
@@ -86,8 +85,19 @@ jobs:
           path: font/dist/ttf/
           merge-multiple: true
 
-      - name: Verify all 40 fonts, build the release ZIP and check the Worker
+      - name: Install the Nerd Fonts patcher dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fontforge python3-fontforge
+          fontforge -version
+
+      - name: Check 80 fonts, both ZIPs and the Worker
         run: make check PREBUILT_FONTS=1
+
+      - name: Test both extracted editions and the website in Chrome
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: make browser
 
       - name: Publish and verify the GitHub release
         env:
@@ -97,12 +107,7 @@ jobs:
           if git show-ref --verify --quiet "refs/tags/$tag"; then
             test "$(git rev-list -1 "$tag")" = "$GITHUB_SHA"
           fi
-          if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" "font/dist/$ARCHIVE" --target "$GITHUB_SHA" --latest \
-              --title "Dew Mono $tag" \
-              --notes "Download $ARCHIVE for Dew Mono and Dew Mono Cursive (20 fonts each), an offline specimen, installation instructions and checksums. Choose Dew Mono Cursive to keep the handwritten italics from version 1.0."
-          fi
-          gh release download "$tag" --pattern "$ARCHIVE" --output - | cmp - "font/dist/$ARCHIVE"
+          font/.venv/bin/python font/scripts/release.py
 
       - name: Deploy the verified site to Cloudflare Workers
         working-directory: landingpage

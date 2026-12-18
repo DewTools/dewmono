@@ -88,6 +88,8 @@ try {
   } finally {
     await server.close();
   }
+  const nerd = readPlan("../font", true).name + ".zip";
+  copyFileSync(join("../font/dist", nerd), join(tmp, "dist", nerd));
   const outDir = join(tmp, "site");
   await build({ ...config, plugins: [solid(), tailwind(), fontPlugin(tmp)], build: { outDir } });
   const html = readFileSync(join(outDir, "index.html"), "utf8");
@@ -95,6 +97,7 @@ try {
   assert.equal(meta.faces.length, 30);
   assert.ok(meta.faces.every((face: { preview: boolean }) => !face.preview));
   assert.equal(meta.download, expected);
+  assert.equal(meta.nerdDownload, downloadUrl(version, process.env.DEW_RELEASE_TAG, true));
   for (const note of meta.notes) assert.ok(readFileSync(join(outDir, note.url)).length);
   assert.equal(hash(readFileSync("../font/dist/" + archive)), initial);
   console.log("Production used only the verified archive. ZIP and notices passed.");

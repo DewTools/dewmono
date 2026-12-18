@@ -3,7 +3,8 @@ import argparse
 from pathlib import Path
 from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
-from build import EVIDENCE, FACES, FONTS, PROOF, ROOT, VERSION, WIDTHS, suffix
+from build import EVIDENCE, FACES, FONTS, NERD_FACES, NERD_FONTS, PROOF, ROOT, VERSION, WIDTHS, suffix
+from terminal import LONG
 from validate import Renderer
 
 OUTPUT = EVIDENCE
@@ -134,11 +135,33 @@ def cursive_study(fonts, faces):
     page.save(out / "cursive-detail.png")
 
 
+def terminal_proof():
+    faces = [f for f in NERD_FACES if f.drawing in PROOF and (not f.companion or "Italic" in f.style)]
+    page = Image.new("RGB", (1420, 40 + 160 * len(faces)), "#faf9f5")
+    draw = ImageDraw.Draw(page)
+    sample = "→ ⟶  " + " ".join(map(chr, LONG)) + "   \ue725 main   \uf07b src   \uf09b git   \ue0b0"
+    for i, face in enumerate(faces):
+        y = 28 + i * 160
+        renderer = Renderer(NERD_FONTS / face.file)
+        draw.text((32, y), f"{face.family}   /   {face.width} {face.style.replace('BoldItalic', 'Bold Italic')}",
+                  font=ImageFont.load_default(size=17), fill="#006558")
+        for size, offset in ((26, 54), (16, 91), (12, 118)):
+            draw.text((32, y+offset-12), f"{size} px", font=ImageFont.load_default(size=13), fill="#006558")
+            put(page, renderer, sample, size, 106, y+offset, color="#192421")
+        draw.line((32, y+137, page.width-32, y+137), fill="#b6bdb5")
+    dest = OUTPUT / "nerd"
+    dest.mkdir(parents=True, exist_ok=True)
+    page.save(dest / "terminal.png")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("stage", choices=("proof", "all", "cursive", "cursive-trial"))
+    p.add_argument("stage", choices=("proof", "all", "cursive", "cursive-trial", "nerd"))
     p.add_argument("--font-dir", type=Path, default=FONTS, help="Font directory for a cursive study")
     args = p.parse_args()
+    if args.stage == "nerd":
+        terminal_proof()
+        raise SystemExit
     if args.stage.startswith("cursive"):
         faces = [suffix(w, s) for w in WIDTHS for s in ("Cursive", "BoldCursive")]
         if args.stage == "cursive-trial":

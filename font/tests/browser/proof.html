@@ -1,5 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <title>Dew Mono application proof</title>
 <link rel="stylesheet" href="/deps/codemirror/lib/codemirror.css">
 <style>
@@ -12,8 +13,11 @@ body { margin: 20px; background: white; color: black; }
 <textarea id="source">first refresh diff minimum observer ŕ ś ṥ Ấ Ǘ  async jolly k á ḯ ĺ</textarea>
 <div id="terminal"></div>
 <script>
-const word = document.querySelector("#source").value;
-const family = location.search === "?cursive" ? "Dew Mono Cursive" : "Dew Mono";
+const family = new URLSearchParams(location.search).get("family") || "Dew Mono";
+if (!/^Dew Mono( Cursive)?( Nerd)?$/.test(family)) throw Error("Invalid proof family");
+const source = document.querySelector("#source");
+if (family.endsWith(" Nerd")) source.value = source.value.replace("observer", "\ue725 \uf07b \uf09b →⟶");
+const word = source.value;
 const prefix = family.replaceAll(" ", "");
 const faceRules = [
   ["UltraCondensed", "normal", 400], ["UltraCondensedItalic", "italic", 400],

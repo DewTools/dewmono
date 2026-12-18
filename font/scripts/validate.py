@@ -13,7 +13,9 @@ from fontTools.ttLib import TTFont
 from PIL import Image, ImageChops, ImageDraw
 import uharfbuzz as hb
 
-from build import EVIDENCE, FACES, FONTS, ROOT, VERSION, WIDTHS, sha
+from build import EVIDENCE, FACES, FONTS, NERD_FACES, NERD_FONTS, ROOT, VERSION, WIDTHS, sha
+from nerd import PATCHER, check_icons
+from terminal import LONG
 
 ACCENTS = json.loads((ROOT / "src/accents.json").read_text())
 HEALING = "minimum"
@@ -102,6 +104,8 @@ def check_metrics(font, face):
     cell = WIDTHS[width]
     need(coverage() <= cmap.keys(), "Missing Ioskeley character")
     blank = {int(cp, 16) for cp in (ROOT / "tests/ioskeley-blank.txt").read_text().split()}
+    if face in NERD_FACES:
+        blank.add(0xEC03)  # Codicons intentionally includes cod-blank.
     empty = {cp for cp, name in cmap.items() if font["glyf"][name].numberOfContours == 0}
     need(not (empty - blank), f"Empty mapped outlines: {sorted(empty - blank)}")
     need((font["head"].unitsPerEm, os2.sCapHeight, os2.sxHeight) == (1000, 690, 520), "Bad vertical metrics")
@@ -122,7 +126,7 @@ def check_metrics(font, face):
          f"Bad caret angle in {face.key}")
     name = font["name"].getDebugName
     need((name(16) or name(1)) == face.family, "Bad typographic family")
-    expected_legacy = face.family + (" " + width if width != "Normal" else "")
+    expected_legacy = face.legacy_family
     need(name(1) == expected_legacy and name(2).replace(" ", "") == style, f"Bad legacy name: {name(1)}, {name(2)}")
     major, minor, patch = map(int, VERSION.split("."))
     revision = major + (minor * 100 + patch) / 10000
@@ -353,9 +357,43 @@ def check_oblique(font, renderer, cell):
         check_compact_base(font, ch, marked)
 
 
-def check_upright(face):
-    main = next(f for f in FACES if not f.companion and f.drawing == face.drawing)
-    with TTFont(FONTS / main.file) as a, TTFont(FONTS / face.file) as b:
+def check_terminal(font, original, renderer):
+    cmap = font.getBestCmap()
+    cell = WIDTHS[original.width]
+    with TTFont(FONTS / original.file) as source:
+        native = source.getBestCmap()
+        need(native.keys() <= cmap.keys(), "Lost a native character")
+        additions = cmap.keys() - native.keys()
+        check_icons(additions)
+        for cp, name in native.items():
+            advance = source["hmtx"][name][0]
+            if advance <= cell:
+                need(cmap[cp] == name, f"Replaced native glyph U+{cp:04X}")
+            need(font["hmtx"][cmap[cp]][0] == min(cell, advance), f"Grid changed at U+{cp:04X}")
+        for tag in ("GSUB", "GPOS", "GDEF"):
+            need(font.reader[tag] == source.reader[tag], f"Shaping changed: {tag}")
+        need(font["cmap"].getcmap(0, 5).uvsDict == source["cmap"].getcmap(0, 5).uvsDict,
+             "Changed variation sequences")
+    need(all(font["hmtx"][cmap[cp]][0] == cell for cp in additions), "Icon advance mismatch")
+    for table in font["cmap"].tables:
+        if table.format in (4, 12):
+            expected = cmap if table.format == 12 else {cp: n for cp, n in cmap.items() if cp <= 0xFFFF}
+            need(table.cmap == expected, "Inconsistent character map")
+    for cp in LONG:
+        glyph = font["glyf"][cmap[cp]]
+        need(0 <= glyph.xMin < glyph.xMax <= cell, f"Long symbol overflow U+{cp:04X}")
+    for symbol in ("→", "⟶", "\ue0b0", "\ue725", "\uf07b", "\uf09b", "\U000f0179"):
+        run = renderer.shape(symbol)
+        need(len(run) == 1 and run[0][0] and run[0][2] == cell, f"Bad terminal symbol {symbol}")
+    for size in (12, 16):
+        short, long = [renderer.ink(renderer.shape(ch), size) for ch in "→⟶"]
+        need(short.tobytes() != long.tobytes(), f"Identical arrows at {size}px")
+    return additions
+
+
+def check_upright(face, root, collection):
+    main = next(f for f in collection if not f.companion and f.drawing == face.drawing)
+    with TTFont(root / main.file) as a, TTFont(root / face.file) as b:
         for tag in ("glyf", "loca", "cmap", "hmtx", "GDEF", "GSUB", "GPOS"):
             need(a.reader[tag] == b.reader[tag], f"Uprights differ in {tag}: {face.key}")
 
@@ -364,14 +402,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--available", action="store_true", help="Check an incomplete proof batch")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--nerd", action="store_true")
     args = parser.parse_args()
     repertoire()
     faces = {}
     expected = []
-    for face in FACES:
+    collection, root, reports = (NERD_FACES, NERD_FONTS, EVIDENCE / "nerd") if args.nerd else (FACES, FONTS, EVIDENCE)
+    for original, face in zip(FACES, collection, strict=True):
         width, style = face.width, face.style
         expected.append(face.key)
-        path = FONTS / face.file
+        path = root / face.file
         if args.available and not path.exists():
             continue
         need(path.is_file(), f"Missing face: {face}")
@@ -390,20 +430,33 @@ def main():
                 if face.companion and width == "UltraCondensed":
                     record["f_loop_12ppem_max_ink"] = check_narrow_loop(renderer, WIDTHS[width])
             elif face.companion and not args.available:
-                check_upright(face)
+                check_upright(face, root, collection)
+            if args.nerd:
+                additions = check_terminal(font, original, renderer)
+                record.update(icons=len(additions), source_sha256=sha(FONTS / original.file))
             record["sha256"] = sha(path)
             faces[face.key] = record
             print(f"{face.key}: passed", flush=True)
     need(bool(faces), "No faces available")
     if not args.available:
-        inventory([(k, v["postscript"]) for k, v in faces.items()], expected)
-        inventory([(k, v["full_name"]) for k, v in faces.items()], expected)
-        inventory([(k, v["unique_id"]) for k, v in faces.items()], expected)
-        need(set(FONTS.glob("*/*.ttf")) == {FONTS / f.file for f in FACES}, "Unexpected TTF file")
-    output = args.output or (None if args.available else EVIDENCE / "faces.json")
+        need(set(root.glob("*/*.ttf")) == {root / f.file for f in collection}, "Unexpected TTF file")
+        all_faces = faces
+        if args.nerd:
+            standard = json.loads((EVIDENCE / "faces.json").read_text())["faces"]
+            for original in FACES:
+                need(standard[original.key]["sha256"] == faces[original.nerd.key]["source_sha256"],
+                     f"Standard font changed: {original.key}")
+            all_faces = standard | faces
+            expected.extend(f.key for f in FACES)
+        for field in ("postscript", "full_name", "unique_id"):
+            inventory([(k, v[field]) for k, v in all_faces.items()], expected)
+    output = args.output or (None if args.available else reports / "faces.json")
     if output:
         output.parent.mkdir(exist_ok=True, parents=True)
-        output.write_text(json.dumps({"texture_sample": HEALING, "faces": faces}, indent=2) + "\n")
+        report = {"texture_sample": HEALING, "faces": faces}
+        if args.nerd:
+            report.update(nerd_fonts=PATCHER, added_codepoints=[f"U+{cp:04X}" for cp in sorted(additions)])
+        output.write_text(json.dumps(report, indent=2) + "\n")
 
 
 if __name__ == "__main__":

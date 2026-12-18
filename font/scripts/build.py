@@ -22,8 +22,10 @@ IOSKELEY_HASH = "ab5a4b7d92b6f32479c1e82de987a2bec5ed7fa48b56e9b6de2123f7858041f
 WIDTHS = {"Normal": 600, "SemiCondensed": 562, "Condensed": 525, "ExtraCondensed": 488, "UltraCondensed": 450}
 STYLES = ("Regular", "Italic", "Bold", "BoldItalic")
 FAMILIES = ("Dew Mono", "Dew Mono Cursive")
+NERD_FAMILIES = tuple(f"{name} Nerd" for name in FAMILIES)
 PROOF = ("Regular", "Italic", "Cursive", "UltraCondensedBold", "UltraCondensedBoldItalic", "UltraCondensedBoldCursive")
 FONTS = ROOT / "dist" / "ttf"
+NERD_FONTS = ROOT / "dist" / "nerd" / "ttf"
 with (ROOT / "src/build-plan.toml").open("rb") as plan_file:
     VERSION = tomllib.load(plan_file)["buildPlans"]["DewMono"]["namingOverride"]["version"]
 EVIDENCE = ROOT / "evidence" / VERSION
@@ -41,7 +43,21 @@ class Face:
 
     @property
     def companion(self):
-        return self.family == "Dew Mono Cursive"
+        return self.family in (FAMILIES[1], NERD_FAMILIES[1])
+
+    @property
+    def legacy_family(self):
+        if self.width == "Normal":
+            return self.family
+        # Windows GDI has 31 usable characters in the legacy family field.
+        width = self.width
+        if len(self.family + " " + width) > 31:
+            width = width.replace("Condensed", "Cond")
+        return f"{self.family} {width}"
+
+    @property
+    def nerd(self):
+        return Face(self.family + " Nerd", self.width, self.style)
 
     @property
     def drawing(self):
@@ -59,6 +75,7 @@ class Face:
 
 
 FACES = tuple(Face(family, w, s) for family in FAMILIES for w in WIDTHS for s in STYLES)
+NERD_FACES = tuple(face.nerd for face in FACES)
 
 
 def drawings_for_width(width=None):

@@ -54,7 +54,7 @@ Italic = { angle = 15, shape = "oblique", menu = "italic", css = "italic" }
 Cursive = { angle = 11.8, shape = "italic", menu = "italic", css = "italic" }
 
 [buildPlans.DewMono.namingOverride]
-version = "1.1.0"
+version = "1.2.0"
 manufacturer = "Dew Mono project"
 description = "Dew Mono. Based on Ioskeley Mono and Iosevka."
 copyright = "Copyright 2015-2026 Renzhi Li, 2025 Ahmed Hatem, 2026 Dew Mono contributors."

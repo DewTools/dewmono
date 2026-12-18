@@ -14,6 +14,8 @@ ifneq ($(PREBUILT_FONTS),1)
 	$(PYTHON) font/scripts/build.py all --jobs $(JOBS)
 endif
 	$(PYTHON) font/scripts/validate.py
+	$(PYTHON) font/scripts/nerd.py --jobs $(JOBS)
+	$(PYTHON) font/scripts/validate.py --nerd
 	$(PYTHON) font/scripts/package.py
 
 check: build
@@ -24,5 +26,6 @@ check: build
 browser:
 	npm ci --prefix font/tests/browser --ignore-scripts
 	node font/tests/browser/check.mjs
+	node font/tests/browser/check.mjs --nerd
 	npm --prefix landingpage run test:preview
 	npm --prefix landingpage run test:browser

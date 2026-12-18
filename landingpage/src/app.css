@@ -55,6 +55,9 @@ nav a:hover,.notes a:hover,footer a:hover {color:var(--green);text-decoration:un
 .icon:hover {background:color-mix(in srgb,currentColor 10%,transparent)}
 .download {gap:9px;padding:10px 18px;font-size:14px;background:var(--lime);color:#101214;border-radius:7px;font-weight:700}
 .download:hover {background:#d1ff65}
+.downloads {display:flex;align-items:center;gap:8px}
+.download.nerd {background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.download.nerd:hover {background:var(--tint);box-shadow:inset 0 0 0 1px var(--green)}
 aside {padding:8px 6%;background:var(--tint);font-size:14px}
 [role=alert] {position:sticky;top:0;z-index:10;background:#ffe5e8;color:#8b1129}
 
@@ -196,6 +199,8 @@ footer .wrap {padding:26px 0;justify-content:space-between}
 }
 @media(max-width:860px){
   nav {gap:16px}
+  header .actions {gap:8px}
+  header .download {padding-inline:10px;gap:5px}
   .brand small {display:none}
   .workbench {display:block}
   .editor {border-radius:12px 12px 0 0;border-right:1px solid var(--line)}
@@ -211,6 +216,10 @@ footer .wrap {padding:26px 0;justify-content:space-between}
   .comparison-styles {grid-template-columns:repeat(3,1fr)}
   .example {font-size:5.7vw}
 }
+@media(max-width:740px){
+  header .wrap {height:auto;flex-wrap:wrap;padding-top:12px}
+  nav {order:3;justify-content:center;width:100%;padding:13px 0;gap:26px;font-size:13px}
+}
 @media(max-width:680px){
   .wrap {width:90%}
   header .wrap {height:auto;min-height:64px;flex-wrap:wrap;padding:12px 0 0}
@@ -218,7 +227,6 @@ footer .wrap {padding:26px 0;justify-content:space-between}
   .brand img {width:26px}
   .actions {gap:9px}
   .download {font-size:13px;padding:9px 13px}
-  nav {order:3;justify-content:center;width:100%;padding:13px 0;gap:26px;font-size:13px}
   .intro {padding:30px 0 32vw}
   h1 {font-size:17vw}
   .intro p {font-size:clamp(12px,3.55vw,16px);max-width:100%;margin:10px 0 14px}
@@ -247,11 +255,20 @@ footer .wrap {padding:26px 0;justify-content:space-between}
   .letter {font-size:clamp(72px,26vw,106px)}
   .context {font-size:clamp(12px,3.8vw,18px)}
 }
+@media(max-width:440px){
+  header .download {font-size:12px;padding:8px}
+  header .downloads,header .actions {gap:4px}
+  header .download svg {width:14px}
+}
 @media(max-width:380px){
+  header .brand {font-size:16px;gap:3px}
   [role=tab] {padding-inline:1.25vw}
   .tools select {min-width:120px;padding-left:7px;padding-right:25px}
   .tools {font-size:12px}
   .actions {gap:4px}
   .download {padding-inline:10px}
   .segmented button {padding-inline:1.5vw}
+}
+@media(max-width:350px){
+  header .download svg {display:none}
 }

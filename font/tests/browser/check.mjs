@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { createServer } from "node:http";
 import { basename, dirname, join, resolve, extname, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -10,8 +12,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
 const project = await readFile(join(root, "pyproject.toml"), "utf8");
 const version = /^version = "([^"]+)"$/m.exec(project)[1];
-const evidence = join(root, "evidence", version);
+const nerd = process.argv.includes("--nerd");
+const edition = nerd ? "DewMonoNerd" : "DewMono";
+const evidence = join(root, "evidence", version, nerd ? "nerd" : "");
 await mkdir(evidence, {recursive:true});
+const work = await mkdtemp(join(tmpdir(), "dew-mono-proof-"));
+const archive = edition + "-" + version;
+const extracted = join(work, archive);
 const types = {".ttf":"font/ttf",".html":"text/html",".css":"text/css",".js":"application/javascript"};
 const fontHashes = new Map();
 const app = createServer(async (req, res) => {
@@ -20,7 +27,7 @@ const app = createServer(async (req, res) => {
     const route = decodeURIComponent(url.pathname);
     let path;
     if (route === "/") path = join(here, "proof.html");
-    for (const [prefix, directory] of [["/ttf/",join(root,"dist/ttf")], ["/deps/",join(here,"node_modules")]]) {
+    for (const [prefix, directory] of [["/ttf/",join(extracted,"ttf")], ["/deps/",join(here,"node_modules")]]) {
       if (route.startsWith(prefix)) {
         const candidate = resolve(directory, route.slice(prefix.length));
         if (candidate.startsWith(directory + sep)) path = candidate;
@@ -36,17 +43,20 @@ const app = createServer(async (req, res) => {
 await new Promise(resolve => app.listen(0, "127.0.0.1", resolve));
 let browser;
 try {
+  execFileSync("python3", ["-m", "zipfile", "-e", join(root, "dist", archive + ".zip"), work]);
   browser = await chromium.launch({executablePath:process.env.CHROME_BIN || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless:true});
   const errors = [];
   const validated = JSON.parse(await readFile(join(evidence, "faces.json"), "utf8"));
   const report = {version, chromium:browser.version(), editor:"CodeMirror 5.65.21", terminal:"hterm (libapps 1.70.0)", fontSizePx:16, families:{}};
-  for (const family of ["Dew Mono", "Dew Mono Cursive"]) {
+  for (const base of ["Dew Mono", "Dew Mono Cursive"]) {
+    const family = base + (nerd ? " Nerd" : "");
     const prefix = family.replaceAll(" ", "");
     const psFamily = family.replaceAll(" ", "-");
-    const companion = family === "Dew Mono Cursive";
+    const query = new URLSearchParams({family});
     const page = await browser.newPage({viewport:{width:800,height:360}, deviceScaleFactor:2});
+    page.on("console", msg => { if (msg.type() === "warning" || msg.type() === "error") console.error(msg.text()); });
     page.on("pageerror", err => { errors.push(err.message); console.error(err.message); });
-    await page.goto(`http://127.0.0.1:${app.address().port}/${companion ? "?cursive" : ""}`);
+    await page.goto(`http://127.0.0.1:${app.address().port}/?${query}`);
     await page.waitForFunction(() => window.termReady === true, null, {timeout:18000});
     const frame = page.frames().find(f => f.parentFrame());
     const rows = frame.locator("x-row").filter({hasText:"first refresh diff minimum"});
@@ -114,8 +124,9 @@ try {
   // Open the same file a reader gets after extraction, without a web server.
   const specimen = await browser.newPage({viewport:{width:1280, height:880}, offline:true});
   specimen.on("pageerror", err => errors.push(err.message));
-  await specimen.goto(pathToFileURL(join(root, "dist/specimen.html")).href);
-  const sample = "first light   minimum   0O1il   ->";
+  await specimen.goto(pathToFileURL(join(extracted, "specimen.html")).href);
+  const sample = "first light   minimum   0O1il   ->" + (nerd ? " \ue725 \uf07b \uf09b \u{f0179} → ⟶" : "");
+  if (nerd) assert.ok((await specimen.locator("#sample").inputValue()).includes("\uf07b"));
   await specimen.locator("#sample").fill(sample);
   await specimen.locator("#heal").check();
   await specimen.locator("#liga").check();
@@ -150,9 +161,10 @@ try {
   assert.equal(await specimen.locator("#error").textContent(), "");
   assert.deepEqual(errors,[]);
   await writeFile(join(evidence,"applications.json"),JSON.stringify(report,null,2)+"\n");
-  console.log("Both families passed in CodeMirror and hterm. All 30 offline samples loaded.");
+  console.log(edition, "passed in CodeMirror and hterm. All 30 offline samples loaded.");
 } finally {
   await browser?.close();
+  await rm(work, {recursive:true, force:true});
   app.closeAllConnections();
   app.close();
 }

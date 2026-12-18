@@ -3,16 +3,17 @@ import { join } from "node:path";
 import { compress } from "wawoff2";
 import { family, hash } from "./family.ts";
 
-export function downloadUrl(version: string, tag = "v" + version) {
+export function downloadUrl(version: string, tag = "v" + version, nerd = false) {
   const base = "v" + version;
   if (tag !== base && !(tag.startsWith(base) && /^-build\.\d+$/.test(tag.slice(base.length)))) {
     throw Error("Release tag " + tag + " does not match Dew Mono " + version);
   }
-  return `https://github.com/DewTools/dewmono/releases/download/${tag}/DewMono-${version}.zip`;
+  const file = nerd ? "DewMonoNerd" : "DewMono";
+  return `https://github.com/DewTools/dewmono/releases/download/${tag}/${file}-${version}.zip`;
 }
 
 export async function webfonts(root: string, dev: boolean, cache = ".cache/woff2") {
-  const { version, release, selected } = family(root, dev);
+  const { version, release, nerdAvailable, selected } = family(root, dev);
   mkdirSync(cache, { recursive: true });
   const assets = new Map<string, Uint8Array>();
   const store = (file: string, bytes: Uint8Array) => {
@@ -21,6 +22,7 @@ export async function webfonts(root: string, dev: boolean, cache = ".cache/woff2
     return "/" + path;
   };
   const download = release ? downloadUrl(version, process.env.DEW_RELEASE_TAG) : null;
+  const nerdDownload = nerdAvailable ? downloadUrl(version, process.env.DEW_RELEASE_TAG, true) : null;
   const notes = Object.entries(release?.notes ?? {}).map(([file, bytes]) => ({
     file,
     url: store(file, bytes),
@@ -42,6 +44,6 @@ export async function webfonts(root: string, dev: boolean, cache = ".cache/woff2
         `@font-face{font-family:${f.cssFamily};font-weight:${f.weight};font-style:${f.italic ? "italic" : "normal"};font-display:swap;src:url("${f.url}") format("woff2")}`,
     )
     .join("\n");
-  return { assets, css, meta: { version, download, notes, faces } };
+  return { assets, css, meta: { version, download, nerdDownload, notes, faces } };
 }
 export type Specimen = Awaited<ReturnType<typeof webfonts>>["meta"];

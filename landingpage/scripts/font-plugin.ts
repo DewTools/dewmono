@@ -57,7 +57,7 @@ export function fontPlugin(root: string): Plugin {
         if (file === "build-plan.toml") change();
       });
       const dist = watch(join(root, "dist"), { recursive: true }, (_, file) => {
-        if (file && /^(ttf([/\\].*\.ttf)?|DewMono-.*\.zip)$/.test(file)) change();
+        if (file && /^(ttf([/\\].*\.ttf)?|DewMono(Nerd)?-.*\.zip)$/.test(file)) change();
       });
       server.httpServer?.once("close", () => {
         clearTimeout(timer);

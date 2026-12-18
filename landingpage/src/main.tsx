@@ -32,11 +32,21 @@ function Header(props: { toggle: () => void; dark: boolean }) {
 
 function Download() {
   return (
-    <Show when={release.download} fallback={<span>Local preview</span>}>
-      <a class="download" href={release.download!} download>
-        <Icon name="download" size={17} />
-        Download
-      </a>
+    <Show when={release.download || release.nerdDownload} fallback={<span>Local preview</span>}>
+      <div class="downloads">
+        <Show when={release.download}>
+          <a class="download" href={release.download!} aria-label="Download Dew Mono Standard" download>
+            <Icon name="download" size={17} />
+            Standard
+          </a>
+        </Show>
+        <Show when={release.nerdDownload}>
+          <a class="download nerd" href={release.nerdDownload!} aria-label="Download Dew Mono Nerd" download>
+            <Icon name="download" size={17} />
+            Nerd
+          </a>
+        </Show>
+      </div>
     </Show>
   );
 }
@@ -233,7 +243,7 @@ function App() {
       <Show when={previews.length}>
         <aside>
           Local preview · {previews.join(", ")}.{" "}
-          {release.download && "Download contains the packaged release."}
+          {(release.download || release.nerdDownload) && "Downloads contain the packaged release."}
         </aside>
       </Show>
       <Show when={error()}>
@@ -253,10 +263,11 @@ function App() {
               <Download />
             </div>
             <p>
-              Choose <strong>Dew Mono</strong> for slanted italics or <strong>Dew Mono Cursive</strong> for
-              handwritten italics. Both families share the same upright letters.
+              Choose <strong>Standard</strong> for the original symbol widths or <strong>Nerd</strong> for
+              terminal icons and single-cell symbols. You can install both editions side by side.
             </p>
-            <p>One download includes both families. Install either folder of 20 fonts or install both.</p>
+            <p>Each ZIP includes 40 fonts. Choose Dew Mono or Dew Mono Nerd for slanted italics.
+              Choose the Cursive family in either edition for handwritten italics.</p>
             <div class="notes">
               {release.notes.map((note) => (
                 <a href={note.url} target="_blank" rel="noopener">

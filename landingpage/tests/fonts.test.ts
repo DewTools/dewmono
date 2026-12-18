@@ -50,6 +50,7 @@ test("preview a complete local family without a release, reject missing and inco
   assert.throws(() => family(root, false), /Check the release package.*zip/);
   const { meta } = await webfonts(root, true);
   assert.equal(meta.download, null);
+  assert.equal(meta.nerdDownload, null);
   assert.ok(meta.faces.every((f) => f.preview));
   writeFileSync(join(dir, "DewMono/DewMono-Italic.ttf"), entries[name]);
   assert.throws(() => family(root, true), /DewMono-Italic.ttf.*Italic version/);
@@ -57,6 +58,11 @@ test("preview a complete local family without a release, reject missing and inco
   assert.throws(() => family(root, true), /Missing .*Italic.ttf/);
   copyFileSync(zip, join(root, "dist", plan.name + ".zip"));
   writeFileSync(join(dir, "DewMono/DewMono-Italic.ttf"), entries[name]);
+  assert.throws(() => family(root, false), /Check the release package.*DewMonoNerd/);
+  const nerdZip = readPlan(root, true).name + ".zip";
+  copyFileSync(zip, join(root, "dist", nerdZip));
+  assert.throws(() => family(root, false), /DewMonoNerd.*Missing/);
+  copyFileSync(join("../font/dist", nerdZip), join(root, "dist", nerdZip));
   assert.ok(family(root, false).selected.every((face) => !face.preview));
 });
 
@@ -64,12 +70,15 @@ test("downloads point to the GitHub asset for the specific deployment", () => {
   const base = "https://github.com/DewTools/dewmono/releases/download/";
   assert.equal(downloadUrl("1.0.0"), base + "v1.0.0/DewMono-1.0.0.zip");
   assert.equal(downloadUrl("1.0.0", "v1.0.0-build.2"), base + "v1.0.0-build.2/DewMono-1.0.0.zip");
+  assert.equal(downloadUrl("1.2.0", "v1.2.0-build.2", true), base + "v1.2.0-build.2/DewMonoNerd-1.2.0.zip");
+  assert.throws(() => downloadUrl("1.2.0", "v1.1.0", true), /does not match/);
   assert.throws(() => downloadUrl("1.0.0", "v1.0.1"), /does not match/);
 });
 
 test("all web fonts retain the complete maps and features of their release TTFs", async () => {
   const { meta, assets, css } = await webfonts("../font", false);
   assert.equal(meta.download, downloadUrl(plan.version, process.env.DEW_RELEASE_TAG));
+  assert.equal(meta.nerdDownload, downloadUrl(plan.version, process.env.DEW_RELEASE_TAG, true));
   assert.ok(![...assets.keys()].some((path) => path.endsWith(".zip")));
   assert.equal(plan.faces.length, 40);
   assert.equal(meta.faces.length, 30);

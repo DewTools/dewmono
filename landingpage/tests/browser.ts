@@ -83,7 +83,9 @@ async function specimens(page: Page) {
   const downloads = await page
     .locator("a[download]")
     .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
-  assert.deepEqual(downloads, [expected, expected]);
+  const nerd = expected.replace("/DewMono-", "/DewMonoNerd-");
+  assert.deepEqual(downloads, [expected, nerd, expected, nerd]);
+  assert.ok([...requests].every(url => !url.includes("Nerd")));
   const notes = await page
     .locator(".notes a")
     .evaluateAll((links) => links.map((a) => (a as HTMLAnchorElement).href));
@@ -403,7 +405,8 @@ async function accessibility() {
     "Font size",
     "Comparison text",
     "f",
-    "Download",
+    "Download Dew Mono Standard",
+    "Download Dew Mono Nerd",
     "Back to top",
   ]) {
     assert.ok(focus.has(key), key + " not in " + Array.from(focus).join(", "));

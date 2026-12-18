@@ -1,6 +1,19 @@
 # Install Dew Mono
 
-Extract the entire ZIP. Open `specimen.html` in a browser to try your own text before installing. It loads the fonts from the adjacent `ttf` folder and works offline. Install all 20 TTF files to make every width and style available.
+Extract the entire ZIP. Open `specimen.html` in a browser to compare all three styles offline. Keep the adjacent `ttf` folder in place.
+
+## Choose a family
+
+| Install the files in | Choose in your editor | Italic text |
+| --- | --- | --- |
+| `ttf/DewMono/` | Dew Mono | Slanted Upright letters (15°) |
+| `ttf/DewMonoCursive/` | Dew Mono Cursive | Handwritten letters (11.8°) |
+
+Both families use the same Upright drawings for regular and bold text. Each folder contains 20 fonts. Install either folder or both. To switch the look of italic comments, change the font family in your editor and keep your theme.
+
+**Upgrading from 1.0?** Replace the old Dew Mono files when installing the new version. The default Italic has changed. To keep the handwritten style, install and select **Dew Mono Cursive**.
+
+## Install the fonts
 
 - On macOS, drag the TTF files into Font Book.
 - On Windows, select the TTF files in Explorer and choose **Install**.
@@ -8,7 +21,7 @@ Extract the entire ZIP. Open `specimen.html` in a browser to try your own text b
 
 Restart your editor or terminal after installation.
 
-Select **Dew Mono** for Normal width. For a narrower grid, select **SemiCondensed**, **Condensed**, **ExtraCondensed**, or **UltraCondensed** in the width control. Applications with a four-style font menu can use the width-specific family name, such as **Dew Mono Condensed**. Select Regular, Italic, Bold, or Bold Italic within that width.
+Select the family name on its own for Normal width. For a narrower grid, select **SemiCondensed**, **Condensed**, **ExtraCondensed**, or **UltraCondensed** in the width control. Applications with a four-style font menu can use the width-specific family name, such as **Dew Mono Condensed** or **Dew Mono Cursive Condensed**. Select Regular, Italic, Bold, or Bold Italic within that width.
 
 ## Texture healing
 

@@ -2,7 +2,7 @@ import { render } from "@solidjs/web";
 import { createSignal, createEffect, onCleanup, Show } from "solid-js";
 import { Icon } from "./icons";
 import Playground from "./Playground";
-import { family, release, previews, styles, widths } from "./specimen";
+import { release, previews, sampleStyle, slopes, styles, widths, type Slope } from "./specimen";
 import { valley } from "./valley";
 import "./app.css";
 
@@ -47,23 +47,26 @@ function Hero(props: { dark: boolean }) {
     () => props.dark,
     (night) => valley(canvas, night),
   );
-  const [italic, setItalic] = createSignal(true);
+  const [slope, setSlope] = createSignal<Slope>("Italic");
   return (
     <div class="hero">
       <canvas aria-hidden="true" ref={canvas} width="288" height="104" />
       <div class="wrap">
         <div class="intro">
-          <h1 class={italic() ? "cursive" : ""}>
+          <h1 style={sampleStyle(slope())}>
             Dew <em>Mono</em>
           </h1>
-          <p>Five widths, two weights, one fixed grid.</p>
+          <p>Five widths, two weights, three styles.</p>
           <div class="title-switch segmented" role="group" aria-label="Title style">
-            <button aria-pressed={!italic() ? "true" : "false"} onClick={() => setItalic(false)}>
-              Upright
-            </button>
-            <button aria-pressed={italic() ? "true" : "false"} onClick={() => setItalic(true)}>
-              Italic
-            </button>
+            {slopes.map((name) => (
+              <button
+                aria-pressed={slope() === name ? "true" : "false"}
+                style={sampleStyle(name)}
+                onClick={() => setSlope(name)}
+              >
+                {name}
+              </button>
+            ))}
           </div>
         </div>
       </div>
@@ -73,24 +76,21 @@ function Hero(props: { dark: boolean }) {
 
 function Widths() {
   const [sample, setSample] = createSignal("first refresh diff");
-  const [style, setStyle] = createSignal("Regular");
+  const [style, setStyle] = createSignal(styles[0]);
   return (
     <section id="widths">
       <div class="tool-row">
         <h2>
           <i aria-hidden="true">//</i> Widths
         </h2>
-        <div class="segmented" role="group" aria-label="Comparison style">
-          {styles.map((name) => (
+        <div class="segmented comparison-styles" role="group" aria-label="Comparison style">
+          {styles.map((item) => (
             <button
-              aria-pressed={style() === name ? "true" : "false"}
-              onClick={() => setStyle(name)}
-              style={{
-                "font-style": name.includes("Italic") ? "italic" : "normal",
-                "font-weight": name.includes("Bold") ? 700 : 400,
-              }}
+              aria-pressed={style() === item ? "true" : "false"}
+              onClick={() => setStyle(item)}
+              style={{ ...sampleStyle(item.slope), "font-weight": item.weight }}
             >
-              {name}
+              {item.name}
             </button>
           ))}
         </div>
@@ -104,19 +104,13 @@ function Widths() {
           onInput={(e) => setSample(e.currentTarget.value)}
         />
       </label>
-      <div
-        class="comparisons"
-        style={{
-          "--slant": style().includes("Italic") ? "italic" : "normal",
-          "--weight": style().includes("Bold") ? 700 : 400,
-        }}
-      >
+      <div class="comparisons" style={{ "--weight": style().weight }}>
         {widths.map(({ width, cell }) => (
           <div class="width-row">
             <div>
               {width} <small>{cell} units</small>
             </div>
-            <div class="example" style={{ "font-family": family(width) }}>
+            <div class="example" style={sampleStyle(style().slope, width)}>
               <span>{sample()}</span>
             </div>
           </div>
@@ -193,11 +187,15 @@ function Glyphs() {
           ))}
         </div>
         <div class="details">
-          {["Upright", "Italic"].map((name) => (
+          {slopes.map((name) => (
             <div class="glyph-view">
               <small>{name}</small>
-              <div class="letter">{glyph()}</div>
-              <div class="context">{word()}</div>
+              <div class="letter" style={sampleStyle(name)}>
+                {glyph()}
+              </div>
+              <div class="context" style={sampleStyle(name)}>
+                {word()}
+              </div>
             </div>
           ))}
         </div>
@@ -213,7 +211,7 @@ function App() {
     const names = event.fontfaces.map((face) => {
       const match = release.faces.find(
         (f) =>
-          face.family === "Dew" + f.width &&
+          face.family === f.cssFamily &&
           face.style === (f.italic ? "italic" : "normal") &&
           String(f.weight) === face.weight,
       );
@@ -254,7 +252,11 @@ function App() {
               </h2>
               <Download />
             </div>
-            <p>Install all 20 faces to use every width and style in your editor.</p>
+            <p>
+              Choose <strong>Dew Mono</strong> for slanted italics or <strong>Dew Mono Cursive</strong> for
+              handwritten italics. Both families share the same upright letters.
+            </p>
+            <p>One download includes both families. Install either folder of 20 fonts or install both.</p>
             <div class="notes">
               {release.notes.map((note) => (
                 <a href={note.url} target="_blank" rel="noopener">

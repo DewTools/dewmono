@@ -123,7 +123,9 @@
  	0x23C  { 'c' 'shortSlash' }
 --- a/packages/font-glyphs/src/meta/aesthetics.ptl
 +++ b/packages/font-glyphs/src/meta/aesthetics.ptl
-@@ -259 +259 @@
+@@ -258,2 +258,2 @@
+-	local slope : Math.tan para.slopeAngle
++	local slope : 0 - metrics.TanSlope
 -	set fm.post.italicAngle       : Math.round (0 - para.slopeAngle)
 +	set fm.post.italicAngle       : 0 - para.slopeAngle
 @@ -430 +430 @@
@@ -171,15 +173,16 @@
  ###### Automatic builds
  $$include '../meta/macros.ptl'
  
-+import [fitCellEdges isCellLetter] from "../../cell-edges.mjs"
++import [fitCellEdges isCellLetter fitOblique] from "../../cell-edges.mjs"
  import [linreg clamp mix fallback] from "@iosevka/util"
  import [getGrTree IsSuperscript IsSubscript AnyCvOrCherryPicking] from "@iosevka/glyph/relation"
  import [AnyLocalizedForm DotlessOrNot CvDecompose MathSansSerif] from "@iosevka/glyph/relation"
-@@ -318,6 +319,7 @@
+@@ -318,6 +319,8 @@
  						if extL : begin
  							local shift : (glyphT.advanceWidth - Width) * extL / (extL + extR)
  							currentGlyph.applyTransform [Translate (-shift) 0] true
 +						if (para.isItalic && [isCellLetter glyphid]) : fitCellEdges currentGlyph Width
++						if (para.isOblique && [isCellLetter glyphid]) : fitOblique currentGlyph [glyphid.codePointAt 0] Metrics
  
  		### Do NOT need this, as texture variants are applied AFTER cv/ss
  		# link-relations relSets
@@ -241,3 +244,39 @@
 +++ b/packages/font-glyphs/src/auto-build/recursive-build.ptl
 @@ -13,0 +14 @@
 +		set ps.dewMath (ps.isItalic && !para.isItalic)
+--- a/packages/font-glyphs/src/index.ptl
++++ b/packages/font-glyphs/src/index.ptl
+@@ -8,0 +9 @@
++import [fitOblique] from "../cell-edges.mjs"
+@@ -34,0 +36 @@
++	if (para.isOblique && !para.isItalic) : set $GlyphSaveSink$.fitCell fitOblique
+--- a/packages/glyph/src/block.mjs
++++ b/packages/glyph/src/block.mjs
+@@ -254,2 +254,3 @@
+ 				const u = typeof unicode === "string" ? unicode.codePointAt(0) : unicode;
++				this.fitCell?.(glyphObject, u, this.metrics);
+ 				this.glyphStore.encodeGlyph(u, glyphObject);
+--- a/packages/font-glyphs/src/letter/greek/lower-xi.ptl
++++ b/packages/font-glyphs/src/letter/greek/lower-xi.ptl
+@@ -52,15 +52,19 @@
+ 			arcvh 16
+ 			flat xBarStart (yBar - fine) [widths.lhs.heading fine Rightward]
+ 			curl xBarEnd   (yBar - fine) [widths.lhs.heading fine Rightward]
++		# Keep the two knots distinct in the heavy mathematical xi at 15 degrees.
++		local tailX : RightSB - [HSwToV Stroke]
++		if (para.slopeAngle >= 15) : begin
++			set tailX : Math.max tailX (xLowerArcLeft + [HSwToV Stroke] + 30)
+ 		include : dispiro
+ 			flat xBarEnd   (yBar - Stroke + fine) [widths.lhs.heading fine Leftward]
+ 			curl xBarStart (yBar - Stroke + fine) [widths.lhs.heading fine Leftward]
+ 			archv 16
+ 			g4 xLowerArcLeft (0.9 * [YSmoothMidL (yBar - Stroke) Stroke adaBot adbBot]) [widths.lhs]
+ 			arcvh 16
+-			g4 [mix (xLowerArcLeft + [HSwToV Stroke]) (RightSB - [HSwToV Stroke]) 0.6] 0 [heading Rightward]
++			g4 [mix (xLowerArcLeft + [HSwToV Stroke]) tailX 0.6] 0 [heading Rightward]
+ 			archv 16
+-			g4.down.mid (RightSB - [HSwToV Stroke]) [mix Descender Stroke 0.5] [heading Downward]
++			g4.down.mid tailX [mix Descender Stroke 0.5] [heading Downward]
+ 			arcvh 16
+ 			flat (RightSB - (Stroke - [mix Descender Stroke 0.5]) * 1.1) (Descender + Stroke)
+ 			curl [Math.min (RightSB - (Stroke - [mix Descender Stroke 0.5]) * 1.1 - 1) [mix SB RightSB 0.5]] (Descender + Stroke)

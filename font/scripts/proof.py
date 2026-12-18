@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
-from build import EVIDENCE, FONTS, ROOT, STYLES, VERSION, WIDTHS, suffix
+from build import EVIDENCE, FACES, FONTS, PROOF, ROOT, VERSION, WIDTHS, suffix
 from validate import Renderer
 
 OUTPUT = EVIDENCE
@@ -16,24 +16,48 @@ def put(page, renderer, text, size, x, baseline, healing=False, color=0):
     page.paste(color, (x - size, baseline - 2 * size), ink)
 
 
-def alphabet():
-    """Align the same characters in all four styles at Normal width."""
-    page = Image.new("RGB", (1440, 1104), "#f8f6ef")
+DRAWINGS = {face.drawing: face.file for face in FACES if not face.companion or "Italic" in face.style}
+STYLES = ("Regular", "Italic", "Cursive", "Bold", "BoldItalic", "BoldCursive")
+
+
+def comparison():
+    samples = ("flag.width  first refresh diff  0O1l  MW  / \\ |", "a f g i l m w M W / \\ |  ξ")
+    page = Image.new("RGB", (1120, len(PROOF) * 206 + 20), "#faf9f5")
+    label = ImageFont.load_default(size=17)
     draw = ImageDraw.Draw(page)
-    faces = [Renderer(FONTS / f"DewMono-{style}.ttf") for style in STYLES]
-    put(page, faces[2], "DEW MONO   /   " + VERSION, 28, 62, 60, color="#192421")
+    for i, face in enumerate(PROOF):
+        y = 12 + i * 206
+        r = Renderer(FONTS / DRAWINGS[face])
+        drawing = next(f for f in FACES if f.drawing == face)
+        label_text = drawing.width + "  /  " + ("Bold " if "Bold" in drawing.style else "")
+        label_text += "Cursive" if drawing.companion else "Italic" if "Italic" in drawing.style else "Upright"
+        draw.text((30, y), label_text, fill="#006558", font=label)
+        put(page, r, samples[1], 68, 30, y+91, color="#192421")
+        for j, size in enumerate((12, 14, 16)):
+            put(page, r, samples[0], size, 30, y+128+28*j, color="#192421")
+            put(page, r, "minimum  ->  !=  Ấ Ǘ ṥ ḯ ǖ  first refresh diff", size, 600, y+128+28*j, True, "#192421")
+        draw.line((30,y+197,page.width-30,y+197),fill="#b6bdb5")
+    page.save(OUTPUT / "comparison.png")
+
+
+def alphabet():
+    """Align the same characters in all six styles at Normal width."""
+    page = Image.new("RGB", (1440, 1600), "#f8f6ef")
+    draw = ImageDraw.Draw(page)
+    faces = [Renderer(FONTS / DRAWINGS[style]) for style in STYLES]
+    put(page, faces[3], "DEW MONO   /   " + VERSION, 28, 62, 60, color="#192421")
     put(page, faces[0], "NORMAL    /    600 UNITS", 22, 1059, 59, color="#192421")
     rows = ("abcdefg hijklmn opqrst uvwxyz", "ABCDEFG HIJKLMN OPQRST UVWXYZ",
             "0123456789  (){}[]  => != // #")
-    for index, (name, face) in enumerate(zip(("Regular", "Italic", "Bold", "Bold Italic"), faces)):
+    for index, (name, face) in enumerate(zip(("Regular", "Italic", "Cursive", "Bold", "Bold Italic", "Bold Cursive"), faces)):
         y = 88 + 248 * index
-        if index == 2:
+        if index == 3:
             draw.rectangle((0, y, page.width, page.height), fill="#142623")
         else:
-            draw.line((64, y, 1376, y), fill="#b6bdb5" if index < 2 else "#57706a", width=2)
-        put(page, faces[2], name, 25, 62, y + 67, color="#006558" if index < 2 else "#8ee5c2")
+            draw.line((64, y, 1376, y), fill="#b6bdb5" if index < 3 else "#57706a", width=2)
+        put(page, faces[3], name, 25, 62, y + 67, color="#006558" if index < 3 else "#8ee5c2")
         for line, text in enumerate(rows):
-            put(page, face, text, 60, 274, y + 70 + 68 * line, color="#192421" if index < 2 else "#f8f6ef")
+            put(page, face, text, 60, 274, y + 70 + 68 * line, color="#192421" if index < 3 else "#f8f6ef")
     page.save(OUTPUT / "alphabet.png")
 
 
@@ -43,7 +67,7 @@ def sheet(faces, filename):
     draw = ImageDraw.Draw(page)
     for index, name in enumerate(faces):
         top = 14 + index * 138
-        renderer = Renderer(FONTS / f"DewMono-{name}.ttf")
+        renderer = Renderer(FONTS / DRAWINGS[name])
         draw.text((14, top), "Dew Mono   " + name, fill=45, font=label)
         for row, size in enumerate((12, 14, 16)):
             y = top + 36 + row * 22
@@ -55,10 +79,10 @@ def sheet(faces, filename):
 
 
 def construction():
-    page = Image.new("L", (1020, 340), 255)
+    page = Image.new("L", (860, 510), 255)
     d = ImageDraw.Draw(page)
-    for row, style in enumerate(("Regular", "Italic")):
-        r = Renderer(FONTS / f"DewMono-{style}.ttf")
+    for row, style in enumerate(("Regular", "Italic", "Cursive")):
+        r = Renderer(FONTS / DRAWINGS[style])
         y = 16 + 165*row
         d.text((16, y), style, font=ImageFont.load_default(size=17), fill=40)
         put(page, r, "r s observer", 108, 40, y+125)
@@ -67,7 +91,7 @@ def construction():
 
 def cursive_study(fonts, faces):
     """Render each sample from its named face at native pixel scale."""
-    with TTFont(fonts / "DewMono-Italic.ttf") as font:
+    with TTFont(fonts / DRAWINGS["Cursive"]) as font:
         version = font["name"].getDebugName(5).removeprefix("Version ")
     if len(version.split(".")) != 3 or not all(part.isdecimal() for part in version.split(".")):
         raise ValueError(f"Unexpected font version: {version}")
@@ -80,7 +104,7 @@ def cursive_study(fonts, faces):
     draw = ImageDraw.Draw(page)
     for index, name in enumerate(faces):
         top = 14 + index * 176
-        path = fonts / f"DewMono-{name}.ttf"
+        path = fonts / DRAWINGS[name]
         with TTFont(path) as font:
             if font["name"].getDebugName(5) != f"Version {version}":
                 raise ValueError(f"Mixed versions in cursive proof: {name}")
@@ -99,8 +123,8 @@ def cursive_study(fonts, faces):
 
     page = Image.new("L", (990, 394), 255)
     draw = ImageDraw.Draw(page)
-    renderer = Renderer(fonts / "DewMono-Italic.ttf")
-    draw.text((20, 12), f"Dew Mono {version}  /  Normal Italic  /  TXTR off", fill=35, font=label)
+    renderer = Renderer(fonts / DRAWINGS["Cursive"])
+    draw.text((20, 12), f"Dew Mono {version}  /  Normal Cursive  /  TXTR off", fill=35, font=label)
     draw.text((20, 37), "96 px", fill=75, font=label)
     put(page, renderer, "a e i j k l t fy", 96, 22, 126)
     draw.text((20, 160), "40 px", fill=75, font=label)
@@ -116,16 +140,17 @@ if __name__ == "__main__":
     p.add_argument("--font-dir", type=Path, default=FONTS, help="Font directory for a cursive study")
     args = p.parse_args()
     if args.stage.startswith("cursive"):
-        faces = [suffix(w, s) for w in WIDTHS for s in ("Italic", "BoldItalic")]
+        faces = [suffix(w, s) for w in WIDTHS for s in ("Cursive", "BoldCursive")]
         if args.stage == "cursive-trial":
-            faces = ["Italic", "UltraCondensedItalic", "UltraCondensedBoldItalic"]
+            faces = ["Cursive", "UltraCondensedCursive", "UltraCondensedBoldCursive"]
         cursive_study(args.font_dir, faces)
         raise SystemExit
     OUTPUT.mkdir(parents=True, exist_ok=True)
+    comparison()
     construction()
     if args.stage == "proof":
-        sheet(["Regular", "Italic", "UltraCondensed", "UltraCondensedItalic", "UltraCondensedBoldItalic"], "proof-faces.png")
+        sheet(PROOF, "proof-faces.png")
     else:
         alphabet()
         sheet([suffix(w,s) for w in WIDTHS for s in ("Regular","Bold")], "uprights.png")
-        sheet([suffix(w,s) for w in ("Normal", "UltraCondensed") for s in ("Italic", "BoldItalic")], "italics.png")
+        sheet([suffix(w,s) for w in WIDTHS for s in ("Italic", "Cursive", "BoldItalic", "BoldCursive")], "italics.png")

@@ -34,7 +34,7 @@ const config = {
 const browser = await launch();
 try {
   mkdirSync(join(tmp, "src"));
-  mkdirSync(join(tmp, "dist/ttf"), { recursive: true });
+  mkdirSync(join(tmp, "dist/ttf/DewMono"), { recursive: true });
   copyFileSync("../font/src/build-plan.toml", join(tmp, "src/build-plan.toml"));
   writeFileSync(join(tmp, "dist", archive), zip);
   const server = await createServer({ ...config, server: { host: "127.0.0.1", port: 0 } });
@@ -69,7 +69,7 @@ try {
     const previous = await ink();
     const before = fonts.size;
     // Widen the f in a temporary TTF so a stale web font changes the canvas result.
-    const italic = Buffer.from(unzipSync(zip)[name + "/ttf/DewMono-Italic.ttf"]);
+    const italic = Buffer.from(unzipSync(zip)[name + "/ttf/DewMono/DewMono-Italic.ttf"]);
     const font = create(italic);
     assert.ok(font.type === "TTF");
     const f = font.glyphForCodePoint("f".charCodeAt(0));
@@ -79,7 +79,7 @@ try {
     assert.equal(italic.readUInt16BE(advance), f.advanceWidth);
     italic.writeUInt16BE(f.advanceWidth + 200, advance);
     writeFileSync(join(tmp, "draft"), italic);
-    renameSync(join(tmp, "draft"), join(tmp, "dist/ttf/DewMono-Italic.ttf"));
+    renameSync(join(tmp, "draft"), join(tmp, "dist/ttf/DewMono/DewMono-Italic.ttf"));
     await page.getByText(/Local preview.*Normal Italic/).waitFor();
     await checkDownload();
     assert.notEqual(hash(Buffer.from(await ink())), hash(Buffer.from(previous)));
@@ -92,7 +92,7 @@ try {
   await build({ ...config, plugins: [solid(), tailwind(), fontPlugin(tmp)], build: { outDir } });
   const html = readFileSync(join(outDir, "index.html"), "utf8");
   const meta = JSON.parse(html.match(/<script[^>]*id="specimen"[^>]*>(.*?)<\/script>/s)![1]);
-  assert.equal(meta.faces.length, 20);
+  assert.equal(meta.faces.length, 30);
   assert.ok(meta.faces.every((face: { preview: boolean }) => !face.preview));
   assert.equal(meta.download, expected);
   for (const note of meta.notes) assert.ok(readFileSync(join(outDir, note.url)).length);

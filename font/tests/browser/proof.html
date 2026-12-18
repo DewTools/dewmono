@@ -13,31 +13,33 @@ body { margin: 20px; background: white; color: black; }
 <div id="terminal"></div>
 <script>
 const word = document.querySelector("#source").value;
+const family = location.search === "?cursive" ? "Dew Mono Cursive" : "Dew Mono";
+const prefix = family.replaceAll(" ", "");
 const faceRules = [
   ["UltraCondensed", "normal", 400], ["UltraCondensedItalic", "italic", 400],
   ["UltraCondensedBold", "normal", 700], ["UltraCondensedBoldItalic", "italic", 700]
 ].map(([face, style, weight]) => `@font-face {
- font-family: "Dew Mono UltraCondensed";
- src: url("${location.origin}/ttf/DewMono-${face}.ttf") format("truetype");
+ font-family: "${family} UltraCondensed";
+ src: url("${location.origin}/ttf/${prefix}/${prefix}-${face}.ttf") format("truetype");
  font-style: ${style}; font-weight: ${weight};
 }`).join("\n");
 const style = document.head.appendChild(document.createElement("style"));
-style.textContent = faceRules + '.CodeMirror {font-family:"Dew Mono UltraCondensed";font-synthesis:none;font-style:italic}';
+style.textContent = faceRules + `.CodeMirror {font-family:"${family} UltraCondensed";font-synthesis:none;font-style:italic}`;
 const editor = CodeMirror.fromTextArea(document.querySelector("#source"), {lineNumbers:false});
 let term;
 window.ready = new Promise(resolve => lib.init(() => {
   term = new hterm.Terminal();
   term.onTerminalReady = async () => {
     const prefs = term.prefs_;
-    prefs.set("font-family", "Dew Mono UltraCondensed");
+    prefs.set("font-family", family + " UltraCondensed");
     prefs.set("font-size", 16);
     prefs.set("enable-bold", true);
     prefs.set("foreground-color", "#000000");
     prefs.set("background-color", "#ffffff");
     await setHealing(false);
-    await document.fonts.load('italic 16px "Dew Mono UltraCondensed"');
+    await document.fonts.load(`italic 16px "${family} UltraCondensed"`);
     for (const desc of ['16px', 'italic 16px', 'italic bold 16px']) {
-      await term.getDocument().fonts.load(desc + ' "Dew Mono UltraCondensed"');
+      await term.getDocument().fonts.load(`${desc} "${family} UltraCondensed"`);
     }
     term.setFontSize(16);
     term.setCursorVisible(false);

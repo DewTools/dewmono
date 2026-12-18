@@ -64,10 +64,14 @@ async function specimens(page: Page) {
   });
   await page.goto(url, { waitUntil: "networkidle" });
   await settle(page);
-  assert.ok(requests.size > 0 && requests.size < 20);
+  assert.ok(requests.size > 0 && requests.size < 30);
   console.log("Initial WOFF2 responses", requests.size);
   const font = await inspect(page);
   const title = page.locator(".title-switch");
+  assert.equal(await font("h1 em"), "Dew-Mono-Bold-Italic");
+  await title.getByText("Cursive").click();
+  await settle(page);
+  assert.equal(await font("h1 em"), "Dew-Mono-Cursive-Bold-Italic");
   await title.getByText("Upright").click();
   await settle(page);
   assert.equal(await font("h1 em"), "Dew-Mono-Bold");
@@ -76,7 +80,9 @@ async function specimens(page: Page) {
   assert.equal(await font("h1 em"), "Dew-Mono-Bold-Italic");
   const tag = process.env.DEW_RELEASE_TAG || "v" + plan.version;
   const expected = `https://github.com/DewTools/dewmono/releases/download/${tag}/${source.zip}`;
-  const downloads = await page.locator("a[download]").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+  const downloads = await page
+    .locator("a[download]")
+    .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
   assert.deepEqual(downloads, [expected, expected]);
   const notes = await page
     .locator(".notes a")
@@ -95,7 +101,7 @@ async function specimens(page: Page) {
   await sample.fill("first refresh diff 0O1l");
   await page.locator(".comparisons").scrollIntoViewIfNeeded();
   let sizes: number[] = [];
-  for (const style of ["Regular", "Italic", "Bold", "Bold Italic"]) {
+  for (const style of ["Regular", "Italic", "Cursive", "Bold", "Bold Italic", "Bold Cursive"]) {
     await page.locator("#widths").getByRole("button", { name: style, exact: true }).click();
     await settle(page);
     const rows = page.locator(".example span");
@@ -112,7 +118,7 @@ async function specimens(page: Page) {
     }
   }
   assert.ok(sizes.every((x, i) => !i || x < sizes[i - 1]));
-  assert.equal(requests.size, 20);
+  assert.equal(requests.size, 30);
   const grid = page.locator(".characters");
   await grid.locator("button[aria-pressed=true]").focus();
   await page.keyboard.press("ArrowRight");
@@ -120,12 +126,14 @@ async function specimens(page: Page) {
   for (const char of ["f", "s", "r", "0", "O", "-", "Ấ"]) {
     await grid.getByText(char, { exact: true }).press("Space");
     await settle(page);
-    assert.deepEqual(await page.locator(".letter").allTextContents(), [char, char]);
-    assert.match(await font(".glyph-view:last-child .letter"), /Italic/);
+    assert.deepEqual(await page.locator(".letter").allTextContents(), [char, char, char]);
+    assert.equal(await font(".glyph-view:first-child .letter"), "Dew-Mono");
+    assert.equal(await font(".glyph-view:nth-child(2) .letter"), "Dew-Mono-Italic");
+    assert.equal(await font(".glyph-view:last-child .letter"), "Dew-Mono-Cursive-Italic");
     if (proof && ["f", "s", "r", "Ấ"].includes(char))
       await page.locator(".details").screenshot({ path: join(proof, "glyph-" + char + ".png") });
   }
-  console.log("Title, release files, 20 faces, widths and glyphs passed.");
+  console.log("Title, release files, 30 web fonts, widths and glyphs passed.");
 }
 
 async function setText(page: Page, text: string) {
@@ -209,13 +217,31 @@ async function interaction(page: Page) {
   await prompt.press("ArrowDown");
   await settle(page);
   assert.equal(await prompt.inputValue(), "draft");
-  await editor.focus();
+  await setText(page, "// custom comment\nconst example = 1");
+  await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+ArrowRight");
   const selected = await page.evaluate(() => window.getSelection()?.toString());
   assert.equal(selected, "/");
   for (const choice of ["Normal", "Condensed", "SemiCondensed", "UltraCondensed"])
     await width.selectOption(choice);
+  const comments = page.getByRole("group", { name: "Comment style" });
+  const font = await inspect(page);
+  const comment = ".editor [role=tabpanel]:not([hidden]) .cm-line .comment";
+  const before = await editor.innerText();
+  await settle(page);
+  assert.equal(await font(comment), "Dew-Mono-UltraCondensed-Italic");
+  await comments.getByText("Cursive").press("Space");
+  await settle(page);
+  assert.equal(await font(comment), "Dew-Mono-Cursive-UltraCondensed-Italic");
+  assert.equal(await font(".editor [role=tabpanel]:not([hidden]) .keyword"), "Dew-Mono-Bold-UltraCondensed");
+  assert.equal(await editor.innerText(), before);
+  assert.equal(await width.inputValue(), "UltraCondensed");
+  await editor.focus();
+  assert.equal(await page.evaluate(() => window.getSelection()?.toString()), selected);
+  await comments.getByText("Italic").click();
+  await settle(page);
+  assert.equal(await font(comment), "Dew-Mono-UltraCondensed-Italic");
   await page.getByLabel("Dark theme").click();
   await settle(page);
   assert.equal(await prompt.inputValue(), "draft");
@@ -336,6 +362,14 @@ async function accessibility() {
   await settle(page);
   assert.equal(await page.locator(".unicode").textContent(), "U+1EA4");
   await page.getByLabel("Width", { exact: true }).selectOption("UltraCondensed");
+  await page.getByRole("group", { name: "Comment style" }).getByText("Cursive").tap();
+  for (const width of [320, 681, 768, 861, 1024, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    await settle(page);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    const controls = page.locator(".segmented, .segmented button");
+    assert.ok(await controls.evaluateAll((items) => items.every((el) => el.scrollWidth <= el.clientWidth)));
+  }
   await setText(page, "//" + "x".repeat(150));
   await page.getByLabel("Logs command").fill("y".repeat(200));
   await page.getByLabel("Logs command").press("Enter");

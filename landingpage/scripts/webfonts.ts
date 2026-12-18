@@ -26,7 +26,7 @@ export async function webfonts(root: string, dev: boolean, cache = ".cache/woff2
     url: store(file, bytes),
   }));
   const faces = [];
-  for (const { bytes, sha, width, cell, suffix, style, italic, weight, preview } of selected) {
+  for (const { bytes, sha, width, cell, suffix, style, cssFamily, italic, weight, preview } of selected) {
     const path = join(cache, sha + ".woff2");
     if (!existsSync(path)) {
       const tmp = path + "." + process.pid;
@@ -34,12 +34,12 @@ export async function webfonts(root: string, dev: boolean, cache = ".cache/woff2
       renameSync(tmp, path);
     }
     const url = store("DewMono-" + suffix + ".woff2", readFileSync(path));
-    faces.push({ width, cell, style, italic, weight, preview, url });
+    faces.push({ width, cell, style, cssFamily, italic, weight, preview, url });
   }
   const css = faces
     .map(
       (f) =>
-        `@font-face{font-family:Dew${f.width};font-weight:${f.weight};font-style:${f.italic ? "italic" : "normal"};font-display:swap;src:url("${f.url}") format("woff2")}`,
+        `@font-face{font-family:${f.cssFamily};font-weight:${f.weight};font-style:${f.italic ? "italic" : "normal"};font-display:swap;src:url("${f.url}") format("woff2")}`,
     )
     .join("\n");
   return { assets, css, meta: { version, download, notes, faces } };

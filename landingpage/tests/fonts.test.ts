@@ -13,12 +13,15 @@ const zip = "../font/dist/" + plan.name + ".zip";
 const bytes = readFileSync(zip);
 const entries = unzipSync(bytes);
 const key = (name: string) => plan.name + "/" + name;
-const name = key("ttf/DewMono-Regular.ttf");
+const name = key("ttf/DewMono/DewMono-Regular.ttf");
 
 test("reject broken archives with a specific file name", () => {
   const damaged = { ...entries };
   delete damaged[name];
-  assert.throws(() => readRelease(zipSync(damaged, { level: 0 }), plan), /Missing ttf\/DewMono-Regular/);
+  assert.throws(
+    () => readRelease(zipSync(damaged, { level: 0 }), plan),
+    /Missing ttf\/DewMono\/DewMono-Regular/,
+  );
   const manifest = key("SHA256SUMS");
   const sums = Buffer.from(entries[manifest]).toString();
   const tamper = (changes: typeof entries) =>
@@ -42,18 +45,18 @@ test("preview a complete local family without a release, reject missing and inco
   mkdirSync(join(root, "src"));
   copyFileSync("../font/src/build-plan.toml", join(root, "src/build-plan.toml"));
   const dir = join(root, "dist/ttf");
-  mkdirSync(dir, { recursive: true });
+  for (const family of ["DewMono", "DewMonoCursive"]) mkdirSync(join(dir, family), { recursive: true });
   for (const { file } of plan.faces) writeFileSync(join(dir, file), entries[key("ttf/" + file)]);
   assert.throws(() => family(root, false), /Check the release package.*zip/);
   const { meta } = await webfonts(root, true);
   assert.equal(meta.download, null);
   assert.ok(meta.faces.every((f) => f.preview));
-  writeFileSync(join(dir, "DewMono-Italic.ttf"), entries[name]);
+  writeFileSync(join(dir, "DewMono/DewMono-Italic.ttf"), entries[name]);
   assert.throws(() => family(root, true), /DewMono-Italic.ttf.*Italic version/);
-  rmSync(join(dir, "DewMono-Italic.ttf"));
+  rmSync(join(dir, "DewMono/DewMono-Italic.ttf"));
   assert.throws(() => family(root, true), /Missing .*Italic.ttf/);
   copyFileSync(zip, join(root, "dist", plan.name + ".zip"));
-  writeFileSync(join(dir, "DewMono-Italic.ttf"), entries[name]);
+  writeFileSync(join(dir, "DewMono/DewMono-Italic.ttf"), entries[name]);
   assert.ok(family(root, false).selected.every((face) => !face.preview));
 });
 
@@ -68,10 +71,13 @@ test("all web fonts retain the complete maps and features of their release TTFs"
   const { meta, assets, css } = await webfonts("../font", false);
   assert.equal(meta.download, downloadUrl(plan.version, process.env.DEW_RELEASE_TAG));
   assert.ok(![...assets.keys()].some((path) => path.endsWith(".zip")));
-  assert.equal(meta.faces.length, 20);
-  assert.equal(css.match(/@font-face/g)?.length, 20);
+  assert.equal(plan.faces.length, 40);
+  assert.equal(meta.faces.length, 30);
+  const webFaces = plan.faces.filter((f) => f.web);
+  assert.equal(new Set(meta.faces.map((f) => f.cssFamily + f.weight + f.italic)).size, 30);
+  assert.equal(css.match(/@font-face/g)?.length, 30);
   for (const [i, face] of meta.faces.entries()) {
-    const ttf = create(entries[key("ttf/" + plan.faces[i].file)]);
+    const ttf = create(entries[key("ttf/" + webFaces[i].file)]);
     const web = create(assets.get(face.url.slice(1))!);
     assert.ok(ttf.type === "TTF" && web.type === "WOFF2");
     assert.equal(web.postscriptName, ttf.postscriptName);

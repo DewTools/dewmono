@@ -1,12 +1,11 @@
 """Package the validated fonts and verify a clean extraction before publishing the local ZIP."""
-import itertools
 import json
 from pathlib import Path
 import shutil
 import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from build import EVIDENCE, FONTS, ROOT, STYLES, VERSION, WIDTHS, sha, suffix
+from build import EVIDENCE, FACES, FONTS, ROOT, VERSION, sha
 from validate import need
 
 RELEASE = f"DewMono-{VERSION}"
@@ -15,16 +14,18 @@ RELEASE = f"DewMono-{VERSION}"
 def package():
     report = EVIDENCE / "faces.json"
     faces = json.loads(report.read_text())["faces"]
-    expected = {suffix(w, s) for w, s in itertools.product(WIDTHS, STYLES)}
-    need(set(faces) == expected, "The validation report must cover exactly 20 faces")
+    expected = {face.key for face in FACES}
+    need(set(faces) == expected, "The validation report must cover all 40 faces")
     contents = {"INSTALL.md": ROOT.parent / "INSTALL.md", "faces.json": report,
                 "specimen.html": ROOT / "src/specimen.html"}
     for path in (ROOT.parent / "licenses").iterdir():
         if path.is_file():
             contents["licenses/" + path.name] = path
-    for face, result in faces.items():
+    for face in FACES:
+        result = faces[face.key]
         need(result["version"] == VERSION, f"Incorrect release version: {face}")
-        filename = f"DewMono-{face}.ttf"
+        filename = face.file.as_posix()
+        need(result["file"] == filename, f"Incorrect file for {face.key}")
         path = FONTS / filename
         need(sha(path) == result["sha256"], f"Font has changed since validation: {filename}")
         contents["ttf/" + filename] = path
@@ -51,7 +52,7 @@ def package():
         for name, digest in extracted.items():
             need(sha(base / name) == digest, f"Extraction hash mismatch: {name}")
         for face, record in json.loads((base / "faces.json").read_text())["faces"].items():
-            need(extracted[f"ttf/DewMono-{face}.ttf"] == record["sha256"], f"Untested release face: {face}")
+            need(extracted["ttf/" + record["file"]] == record["sha256"], f"Untested release face: {face}")
         archive.replace(output)
         shutil.copyfile(contents["specimen.html"], output.parent / "specimen.html")
     print(f"{sha(output)}  {output.name} ({output.stat().st_size} bytes)")

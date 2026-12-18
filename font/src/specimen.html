@@ -30,6 +30,7 @@
   pre { margin:0; font:var(--size,42px)/1.32 var(--family,Dew),monospace; white-space:pre-wrap;
     overflow-wrap:anywhere; font-feature-settings: "TXTR" var(--heal,0), "calt" var(--liga,0) }
   .ital { font-style:italic }
+  .cursive { font-family:var(--cursive),monospace }
   .bold { font-weight:700 }
   #error { color:var(--accent) }
   @media(max-width:620px) { body { padding-top:22px } form { gap:14px 20px } }
@@ -38,6 +39,7 @@
   <h1>Dew <i>Mono</i></h1>
   <button id="theme" type="button" aria-pressed="false">Dark paper</button>
 </header>
+<p>For italic text, select Dew Mono for Italic or Dew Mono Cursive for handwriting. Both families share the same upright letters.</p>
 <form onsubmit="return false">
   <label>Width <select id="width">
     <option value="">Normal</option><option>SemiCondensed</option><option>Condensed</option>
@@ -54,8 +56,10 @@
 <main id="faces">
   <section><h2>Regular <span>400</span></h2><pre></pre></section>
   <section><h2>Italic <span>400</span></h2><pre class="ital"></pre></section>
+  <section><h2>Cursive <span>400</span></h2><pre class="ital cursive"></pre></section>
   <section><h2>Bold <span>700</span></h2><pre class="bold"></pre></section>
   <section><h2>Bold Italic <span>700</span></h2><pre class="bold ital"></pre></section>
+  <section><h2>Bold Cursive <span>700</span></h2><pre class="bold ital cursive"></pre></section>
 </main>
 <script>
   const root = document.documentElement;
@@ -66,18 +70,25 @@
   size.defaultValue = Math.max(16, Math.min(42, Math.floor(innerWidth / 30)));
   const sheet = document.head.appendChild(document.createElement('style'));
   for (const {value: cut} of width.options) {
-    for (const style of ['', 'Italic', 'Bold', 'BoldItalic']) {
-      const file = (cut + style) || 'Regular';
-      sheet.sheet.insertRule(`@font-face {
-        font-family:Dew${cut}; src:url("ttf/DewMono-${file}.ttf") format("truetype");
-        font-style:${style.includes('Italic') ? 'italic' : 'normal'};
-        font-weight:${style.includes('Bold') ? 700 : 400};
-      }`);
+    for (const [folder, family, styles] of [
+      ['DewMono', 'Dew', ['', 'Italic', 'Bold', 'BoldItalic']],
+      ['DewMonoCursive', 'DewCursive', ['Italic', 'BoldItalic']],
+    ]) {
+      for (const style of styles) {
+        const file = (cut + style) || 'Regular';
+        sheet.sheet.insertRule(`@font-face {
+          font-family:${family}${cut};
+          src:url("ttf/${folder}/${folder}-${file}.ttf") format("truetype");
+          font-style:${style.includes('Italic') ? 'italic' : 'normal'};
+          font-weight:${style.includes('Bold') ? 700 : 400};
+        }`);
+      }
     }
   }
   function update() {
     document.querySelector('output').value = size.value + ' px';
     root.style.setProperty('--family', 'Dew' + width.value);
+    root.style.setProperty('--cursive', 'DewCursive' + width.value);
     root.style.setProperty('--size', size.value + 'px');
     for (const id of ['heal','liga']) root.style.setProperty('--' + id, Number(get(id).checked));
   }

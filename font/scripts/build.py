@@ -1,5 +1,6 @@
 """Build Dew Mono from the pinned Iosevka generator."""
 import argparse
+from dataclasses import dataclass
 import fcntl
 import hashlib
 import os
@@ -11,6 +12,7 @@ import tempfile
 import tomllib
 import urllib.request
 
+
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".build"
 COMMIT = "8eb49cd124eb96e3817dd660f720c8d2885d2864"
@@ -19,7 +21,8 @@ ARCHIVE_HASH = "a5a9fbdf60242a70e94b97333379d9b24048b63012cb987faa3a2a13b696e1b3
 IOSKELEY_HASH = "ab5a4b7d92b6f32479c1e82de987a2bec5ed7fa48b56e9b6de2123f7858041fc"
 WIDTHS = {"Normal": 600, "SemiCondensed": 562, "Condensed": 525, "ExtraCondensed": 488, "UltraCondensed": 450}
 STYLES = ("Regular", "Italic", "Bold", "BoldItalic")
-PROOF = ("Regular", "Italic", "UltraCondensed", "UltraCondensedItalic")
+FAMILIES = ("Dew Mono", "Dew Mono Cursive")
+PROOF = ("Regular", "Italic", "Cursive", "UltraCondensedBold", "UltraCondensedBoldItalic", "UltraCondensedBoldCursive")
 FONTS = ROOT / "dist" / "ttf"
 with (ROOT / "src/build-plan.toml").open("rb") as plan_file:
     VERSION = tomllib.load(plan_file)["buildPlans"]["DewMono"]["namingOverride"]["version"]
@@ -28,6 +31,58 @@ EVIDENCE = ROOT / "evidence" / VERSION
 
 def suffix(width, style):
     return (("" if width == "Normal" else width) + ("" if style == "Regular" else style)) or "Regular"
+
+
+@dataclass(frozen=True)
+class Face:
+    family: str
+    width: str
+    style: str
+
+    @property
+    def companion(self):
+        return self.family == "Dew Mono Cursive"
+
+    @property
+    def drawing(self):
+        # Both packages use identical uprights. Only the slanted drawings differ.
+        style = self.style.replace("Italic", "Cursive") if self.companion else self.style
+        return suffix(self.width, style)
+
+    @property
+    def key(self):
+        return self.family.replace(" ", "") + "-" + suffix(self.width, self.style)
+
+    @property
+    def file(self):
+        return Path(self.family.replace(" ", "")) / (self.key + ".ttf")
+
+
+FACES = tuple(Face(family, w, s) for family in FAMILIES for w in WIDTHS for s in STYLES)
+
+
+def write_face(face):
+    # The release workflow reads VERSION before installing the build dependencies.
+    from fontTools.ttLib import TTFont
+
+    source = SOURCE / "dist/DewMono/TTF-Unhinted" / f"DewMono-{face.drawing}.ttf"
+    path = FONTS / face.file
+    path.parent.mkdir(exist_ok=True, parents=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        if face.companion:
+            # Rename every platform's family, ID, full, PostScript and WWS names.
+            # Keep the standard subfamily names so editor style linking works.
+            with TTFont(source, recalcTimestamp=False) as font:
+                for record in font["name"].names:
+                    if record.nameID in (1, 3, 4, 6, 16, 21):
+                        old, new = ("Dew-Mono", "Dew-Mono-Cursive") if record.nameID == 6 else FAMILIES
+                        record.string = record.toUnicode().replace(old, new, 1).encode(record.getEncoding())
+                font.save(tmp)
+        else:
+            with source.open("rb") as font:
+                shutil.copyfileobj(font, tmp)
+    os.chmod(tmp.name, 0o644)
+    os.replace(tmp.name, path)
 
 
 def sha(path):
@@ -99,23 +154,22 @@ def main():
     parser.add_argument("stage", choices=("regular", "proof", "bold-proof", "cursive-trial", "all"))
     parser.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args()
-    faces = {"regular": ("Regular",), "proof": PROOF, "bold-proof": ("UltraCondensedBoldItalic",),
-             "cursive-trial": ("Italic", "UltraCondensedItalic", "UltraCondensedBoldItalic"),
-             "all": [suffix(w, s) for w in WIDTHS for s in STYLES]}[args.stage]
+    drawings = {
+        "regular": ("Regular",),
+        "proof": PROOF,
+        "bold-proof": ("UltraCondensedBoldItalic",),
+        "cursive-trial": ("Cursive", "UltraCondensedCursive", "UltraCondensedBoldCursive"),
+        "all": list(dict.fromkeys(face.drawing for face in FACES)),
+    }[args.stage]
     CACHE.mkdir(exist_ok=True)
     with (CACHE / "build.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         prepare()
         subprocess.run(["npm", "run", "build", "--", f"--jCmd={args.jobs}",
-                        *[f"dew-face::{face}" for face in faces]], cwd=SOURCE, check=True)
-        FONTS.mkdir(exist_ok=True, parents=True)
-        for face in faces:
-            name = f"DewMono-{face}.ttf"
-            with tempfile.NamedTemporaryFile(dir=FONTS, delete=False) as tmp:
-                with (SOURCE / "dist/DewMono/TTF-Unhinted" / name).open("rb") as font:
-                    shutil.copyfileobj(font, tmp)
-            os.chmod(tmp.name, 0o644)
-            os.replace(tmp.name, FONTS / name)
+                        *[f"dew-face::{face}" for face in drawings]], cwd=SOURCE, check=True)
+        for face in FACES:
+            if face.drawing in drawings:
+                write_face(face)
 
 
 if __name__ == "__main__":

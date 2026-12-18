@@ -64,14 +64,16 @@ aside {padding:8px 6%;background:var(--tint);font-size:14px}
 .intro {position:relative;width:fit-content;padding:clamp(46px,4.35vw,76px) 0}
 h1 {color:var(--green);font-weight:700;font-size:clamp(76px,8.35vw,132px);letter-spacing:-.065em;line-height:1;width:fit-content;position:relative;margin-left:-.043em}
 h1:after {content:"";position:absolute;bottom:.115em;left:0;right:-.15em;border-top:1px dashed color-mix(in srgb,var(--green) 26%,transparent);pointer-events:none}
-h1 em {color:var(--forge);font-style:normal;margin-left:-.12em}
-h1.cursive, h1.cursive em {font-style:italic}
+h1 em {color:var(--forge);font-style:inherit;margin-left:-.12em}
 .intro p {font-size:clamp(15px,1.32vw,20px);color:var(--muted);margin:12px 0 22px;letter-spacing:-.02em}
 .segmented {display:inline-flex;border:1px solid var(--line);background:var(--paper);border-radius:7px;padding:3px;gap:2px;max-width:100%}
 .segmented button {border-radius:4px;padding:6px 14px;font-size:14px;line-height:1.35;color:var(--muted)}
 .segmented button:hover {background:var(--tint)}
 .segmented button[aria-pressed=true] {background:var(--selected);color:var(--on-selected)}
-.title-switch button:last-child {font-style:italic}
+.comment-style {display:flex;align-items:center;gap:10px}
+.comment-style button {padding-inline:10px}
+.comparison-styles {display:grid;grid-template-columns:repeat(6,auto)}
+.comparison-styles button {white-space:nowrap}
 
 section {padding:54px 0;border-bottom:1px solid var(--line)}
 #playground {padding:40px 0 54px}
@@ -79,7 +81,7 @@ section {padding:54px 0;border-bottom:1px solid var(--line)}
 h2 {font-size:clamp(24px,2.1vw,32px);font-weight:700;letter-spacing:-.045em;line-height:1.2}
 h2 i {color:var(--forge);font-style:normal;font-size:.81em;letter-spacing:-.09em}
 .tools,.size-control,.rail {display:flex;align-items:center}
-.tools {gap:clamp(18px,2vw,30px);font-size:14px}
+.tools {gap:clamp(16px,1.6vw,26px);font-size:14px;flex-wrap:wrap}
 .tools select {appearance:none;height:36px;field-sizing:content;min-width:120px;padding:0 36px 0 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
 .size-control {gap:13px}
 .rail {width:106px;height:32px;cursor:pointer}
@@ -114,7 +116,7 @@ h2 i {color:var(--forge);font-style:normal;font-size:.81em;letter-spacing:-.09em
 .editor-host .cm-lineNumbers .cm-gutterElement {padding:0 18px 0 20px;font-size:.85em;line-height:calc(var(--size)*1.62)}
 .editor-host .cm-activeLine {background:transparent}
 .editor-host .cm-focused .cm-activeLine {background:color-mix(in srgb,var(--green) 7%,transparent)}
-.cm-line .comment {color:#59626e;font-style:italic}
+.cm-line .comment {color:#59626e;font-style:italic;font-family:var(--comments)}
 .cm-line .keyword {color:#b81636;font-weight:700}
 .cm-line .literal {color:#97470f}
 .cm-line .definition {color:#294cb0}
@@ -152,21 +154,23 @@ kbd {font:inherit;color:var(--inverse);background:#ffffff0d;padding:2px 6px;bord
 .sample:focus-within {outline:2px solid var(--focus)}
 .width-row {display:grid;grid-template-columns:22% minmax(0,1fr);align-items:center;border-top:1px solid var(--line);padding:18px 0;content-visibility:auto;contain-intrinsic-size:auto 90px}
 .width-row small {display:block;color:var(--muted);font-size:13px}
-.example {white-space:pre;overflow:auto;font-size:clamp(28px,5.25vw,80px);font-weight:var(--weight);font-style:var(--slant);line-height:1.32;padding-right:.3em;scrollbar-width:thin}
+.example {white-space:pre;overflow:auto;font-size:clamp(28px,5.25vw,80px);font-weight:var(--weight);line-height:1.32;padding-right:.3em;scrollbar-width:thin}
 #glyphs {content-visibility:auto;contain-intrinsic-size:auto 410px}
-.glyph-layout {display:grid;grid-template-columns:55% 1fr;gap:30px}
+.glyph-layout {display:grid;grid-template-columns:48% minmax(0,1fr);gap:30px}
 .characters {display:grid;grid-template-columns:repeat(16,1fr);border-left:1px solid var(--line);border-top:1px solid var(--line)}
 .characters button {font-size:clamp(16px,1.46vw,23px);border-bottom:1px solid var(--line);border-right:1px solid var(--line);min-height:38px;line-height:1.8}
 .characters button:hover {background:var(--tint)}
 .characters button[aria-pressed=true] {background:var(--selected);color:var(--on-selected)}
 .characters :focus-visible {z-index:1}
 .unicode {color:var(--green)}
-.details {display:grid;grid-template-columns:1fr 1fr;text-align:center;background:var(--tint);border-radius:10px}
+.details {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;background:var(--tint);border-radius:10px}
 .glyph-view {display:flex;flex-direction:column;justify-content:space-between;padding:18px 0}
 .glyph-view + .glyph-view {border-left:1px solid var(--line)}
-.glyph-view:last-child :is(.letter,.context) {font-style:italic;color:var(--green)}
-.letter {font-size:clamp(88px,12vw,190px);line-height:1.4;background:linear-gradient(transparent 25%,var(--line) 25% calc(25% + 1px),transparent calc(25% + 1px) 74%,var(--line) 74% calc(74% + 1px),transparent calc(74% + 1px))}
-.context {font-size:clamp(18px,2vw,30px)}
+.glyph-view + .glyph-view :is(.letter,.context) {color:var(--green)}
+.letter {font-size:clamp(80px,10vw,164px);line-height:1.4;background:linear-gradient(transparent 25%,var(--line) 25% calc(25% + 1px),transparent calc(25% + 1px) 74%,var(--line) 74% calc(74% + 1px),transparent calc(74% + 1px))}
+.context {font-size:clamp(14px,1.36vw,22px);overflow-wrap:anywhere}
+#release p {line-height:1.55;max-width:76ch}
+#release p + p {margin-top:5px;color:var(--muted)}
 .notes,footer .wrap {display:flex;gap:24px;flex-wrap:wrap;color:var(--muted);font-size:14px}
 .notes {margin-top:14px}
 .notes a, footer a {gap:5px}
@@ -181,8 +185,14 @@ footer .wrap {padding:26px 0;justify-content:space-between}
   .rail {width:84px}
   .intro p {font-size:14px}
   .workbench {grid-template-columns:56% 44%}
-  .glyph-layout {grid-template-columns:1fr 40%;gap:16px}
+  .glyph-layout {grid-template-columns:1fr 48%;gap:16px}
+  .comparison-styles button {padding-inline:10px}
   .console-body {padding-inline:16px}
+}
+@media(min-width:681px) and (max-width:920px){
+  #playground .tool-row {display:grid;grid-template-columns:1fr auto auto;gap:14px 26px}
+  .tools {display:contents}
+  .tools select {min-width:170px}
 }
 @media(max-width:860px){
   nav {gap:16px}
@@ -198,7 +208,7 @@ footer .wrap {padding:26px 0;justify-content:space-between}
   .letter {font-size:132px}
   .width-row {grid-template-columns:29% 71%}
   .width-row>div:first-child {font-size:14px}
-  .tools {justify-content:space-between;width:100%}
+  .comparison-styles {grid-template-columns:repeat(3,1fr)}
   .example {font-size:5.7vw}
 }
 @media(max-width:680px){
@@ -214,8 +224,10 @@ footer .wrap {padding:26px 0;justify-content:space-between}
   .intro p {font-size:clamp(12px,3.55vw,16px);max-width:100%;margin:10px 0 14px}
   .hero canvas {width:99%}
   section,#playground {padding:32px 0}
-  .tools {display:grid;grid-template-columns:auto auto;gap:12px 8px;justify-content:space-between;font-size:13px}
+  .tools {display:grid;width:100%;grid-template-columns:auto auto;gap:12px 8px;justify-content:space-between;font-size:13px}
   .tools select {min-width:135px}
+  .comment-style {order:1;grid-column:1/-1;justify-content:space-between}
+  .comparison-styles {width:100%}
   .size-control {gap:8px}
   .rail {width:clamp(64px,21vw,104px)}
   .segmented button {font-size:clamp(11px,3.2vw,14px);padding:7px 2vw}
@@ -232,7 +244,8 @@ footer .wrap {padding:26px 0;justify-content:space-between}
   .notes,footer .wrap {gap:14px;font-size:13px}
   .hint {margin:0 16px}
   .glyph-view {padding:10px 0}
-  .letter {font-size:106px}
+  .letter {font-size:clamp(72px,26vw,106px)}
+  .context {font-size:clamp(12px,3.8vw,18px)}
 }
 @media(max-width:380px){
   [role=tab] {padding-inline:1.25vw}

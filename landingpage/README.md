@@ -6,9 +6,9 @@ The SolidJS and Vite site includes an editable code sample, two simulated termin
 
 Run `make build` at the repository root first. For site-only work, you can instead put the matching ZIP from [GitHub Releases](https://github.com/DewTools/dewmono/releases) in `font/dist/` and run `npm ci` in this directory.
 
-From `landingpage/`, run `npm run dev` and open the URL Vite prints. The [font plan](../font/src/build-plan.toml) selects the version. Vite watches the plan, archive and `../font/dist/ttf/`. Valid local faces override packaged ones during development. The page labels differences and keeps the download linked to GitHub. With all 20 local TTFs and no ZIP, the page runs in preview mode without download links.
+From `landingpage/`, run `npm run dev` and open the URL Vite prints. The [font plan](../font/src/build-plan.toml) selects the version. Vite watches the plan, archive and `../font/dist/ttf/`. Valid local faces override packaged ones during development. The page labels differences and keeps the download linked to GitHub. With all 30 distinct local drawings and no ZIP, the page runs in preview mode without download links.
 
-Production builds verify the ZIP manifest, face records and TTF metadata, then generate 20 WOFF2 files. The cache in `.cache/woff2/` is keyed by the TTF contents. The Worker serves the site, web fonts, installation guide and license notices. Both download buttons use the GitHub Releases URL for `DEW_RELEASE_TAG`, which defaults to the version tag from the plan.
+Production builds verify the ZIP manifest, face records and TTF metadata for all 40 files, then generate 30 WOFF2 files. The families share ten Upright drawings. Each width uses a separate CSS family for Cursive so both slanted styles can use `font-style: italic`. The cache in `.cache/woff2/` is keyed by the TTF contents. The Worker serves the site, web fonts, installation guide and license notices. Both download buttons use the GitHub Releases URL for `DEW_RELEASE_TAG`, which defaults to the version tag from the plan.
 
 ## Checks and Workers
 

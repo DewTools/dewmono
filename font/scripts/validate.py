@@ -2,8 +2,10 @@
 import argparse
 import itertools
 import json
+import math
 from pathlib import Path
-from string import ascii_lowercase
+from statistics import mean
+from string import ascii_lowercase, ascii_letters, digits, punctuation
 import unicodedata as ud
 
 import freetype
@@ -11,7 +13,7 @@ from fontTools.ttLib import TTFont
 from PIL import Image, ImageChops, ImageDraw
 import uharfbuzz as hb
 
-from build import EVIDENCE, FONTS, ROOT, STYLES, VERSION, WIDTHS, sha, suffix
+from build import EVIDENCE, FACES, FONTS, ROOT, VERSION, WIDTHS, sha
 
 ACCENTS = json.loads((ROOT / "src/accents.json").read_text())
 HEALING = "minimum"
@@ -93,7 +95,8 @@ class Renderer:
         return out
 
 
-def check_metrics(font, width, style):
+def check_metrics(font, face):
+    width, style = face.width, face.style
     os2, hhea = font["OS/2"], font["hhea"]
     cmap = font.getBestCmap()
     cell = WIDTHS[width]
@@ -112,17 +115,23 @@ def check_metrics(font, width, style):
     italic = "Italic" in style
     need(os2.usWeightClass == weight and os2.usWidthClass == 5 - list(WIDTHS).index(width), "Bad width or weight")
     need(bool(os2.fsSelection & 1) == italic and bool(os2.fsSelection & 32) == (weight == 700), "Bad style links")
-    need(abs(font["post"].italicAngle - (-11.8 if italic else 0)) < 0.02, "Bad italic angle")
+    angle = (11.8 if face.companion else 15) if italic else 0
+    need(abs(font["post"].italicAngle + angle) < 0.02, f"Bad italic angle in {face.key}")
+    need(hhea.caretSlopeRise > 0 and
+         abs(hhea.caretSlopeRun / hhea.caretSlopeRise - math.tan(math.radians(angle))) < .001,
+         f"Bad caret angle in {face.key}")
     name = font["name"].getDebugName
-    need((name(16) or name(1)) == "Dew Mono", "Bad typographic family")
-    expected_legacy = "Dew Mono" + (" " + width if width != "Normal" else "")
+    need((name(16) or name(1)) == face.family, "Bad typographic family")
+    expected_legacy = face.family + (" " + width if width != "Normal" else "")
     need(name(1) == expected_legacy and name(2).replace(" ", "") == style, f"Bad legacy name: {name(1)}, {name(2)}")
     major, minor, patch = map(int, VERSION.split("."))
     revision = major + (minor * 100 + patch) / 10000
     versions = {n.toUnicode() for n in font["name"].names if n.nameID == 5}
     need(versions == {f"Version {VERSION}"} and abs(font["head"].fontRevision - revision) <= 0.5 / 65536,
          f"Unexpected version: {versions}, {font['head'].fontRevision}")
-    return {"version": VERSION, "cell": cell, "weight": weight, "characters": len(cmap), "postscript": name(6), "full_name": name(4)}
+    return {"family": face.family, "file": face.file.as_posix(), "angle": angle,
+            "version": VERSION, "cell": cell, "weight": weight, "characters": len(cmap),
+            "postscript": name(6), "full_name": name(4), "unique_id": name(3)}
 
 
 def check_accents(renderer, font, cell):
@@ -311,6 +320,46 @@ def check_cursive(renderer, font, width):
                      f"Clipped {font.getGlyphName(gid)} in {HEALING}: {glyph.xMin + dx}, {glyph.xMax + dx}")
 
 
+def check_oblique(font, renderer, cell):
+    table, cmap = font["glyf"], font.getBestCmap()
+    for ch in ascii_letters + digits + punctuation:
+        glyph = table[cmap[ord(ch)]]
+        need(0 <= glyph.xMin < glyph.xMax <= cell, f"Oblique overflow: {ch} [{glyph.xMin}, {glyph.xMax}]")
+    need(table[cmap[ord("f")]].yMin >= -10, "Cursive f in Italic")
+
+    # The counter of Upright's double-storey a sits below half the x-height.
+    size = 128
+    ink = renderer.ink(renderer.shape("a"), size)
+    mask = ink.point(lambda gray: 255 if gray >= 128 else 0)
+    ImageDraw.floodfill(mask, (0, 0), 64)
+    counter = mask.point(lambda gray: 255 if gray == 0 else 0).getbbox()
+    need(counter and 2 * size - counter[1] < size * 0.26, "Expected a double-storey a in Italic")
+
+    # Measure the actual stem as well as the slope in the font metadata.
+    points = table[cmap[ord("l")]].getCoordinates(table)[0]
+    slopes = [(x1 - x0) / (y1 - y0) for (x0, y0), (x1, y1) in itertools.pairwise(points)
+              if abs(y1 - y0) > 360]
+    need(slopes and all(abs(s - math.tan(math.radians(15))) < .003 for s in slopes), "Bad Italic stem slope")
+    for ch, direction in (("/", 1), ("\\", -1), ("|", 0)):
+        glyph = table[cmap[ord(ch)]]
+        pts = glyph.getCoordinates(table)[0]
+        top = mean(x for x, y in pts if y == glyph.yMax)
+        bottom = mean(x for x, y in pts if y == glyph.yMin)
+        if direction:
+            need(direction * (top - bottom) > cell / 4, f"Ambiguous {ch} in Italic")
+        else:
+            need(abs(top - bottom) <= 1, "Slanted vertical bar in Italic")
+    for ch, marked in (("a", "ấ"), ("e", "ế"), ("u", "ǖ")):
+        check_compact_base(font, ch, marked)
+
+
+def check_upright(face):
+    main = next(f for f in FACES if not f.companion and f.drawing == face.drawing)
+    with TTFont(FONTS / main.file) as a, TTFont(FONTS / face.file) as b:
+        for tag in ("glyf", "loca", "cmap", "hmtx", "GDEF", "GSUB", "GPOS"):
+            need(a.reader[tag] == b.reader[tag], f"Uprights differ in {tag}: {face.key}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--available", action="store_true", help="Check an incomplete proof batch")
@@ -319,32 +368,38 @@ def main():
     repertoire()
     faces = {}
     expected = []
-    for width, style in itertools.product(WIDTHS, STYLES):
-        face = suffix(width, style)
-        expected.append(face)
-        path = FONTS / f"DewMono-{face}.ttf"
+    for face in FACES:
+        width, style = face.width, face.style
+        expected.append(face.key)
+        path = FONTS / face.file
         if args.available and not path.exists():
             continue
         need(path.is_file(), f"Missing face: {face}")
         with TTFont(path) as font:
-            record = check_metrics(font, width, style)
+            record = check_metrics(font, face)
             renderer = Renderer(path)
             record["accent_max_y"] = check_accents(renderer, font, WIDTHS[width])
             check_healing(renderer, WIDTHS[width])
             if "Italic" in style:
-                check_cursive(renderer, font, width)
-                record["f_tail"] = "loop"
+                if face.companion:
+                    check_cursive(renderer, font, width)
+                    record["f_tail"] = "loop"
+                else:
+                    check_oblique(font, renderer, WIDTHS[width])
                 record["lowercase_variants_checked"] = check_lowercase_pairs(renderer, font, WIDTHS[width])
-                if width == "UltraCondensed":
+                if face.companion and width == "UltraCondensed":
                     record["f_loop_12ppem_max_ink"] = check_narrow_loop(renderer, WIDTHS[width])
+            elif face.companion and not args.available:
+                check_upright(face)
             record["sha256"] = sha(path)
-            faces[face] = record
-            print(f"{face}: passed", flush=True)
+            faces[face.key] = record
+            print(f"{face.key}: passed", flush=True)
     need(bool(faces), "No faces available")
     if not args.available:
         inventory([(k, v["postscript"]) for k, v in faces.items()], expected)
         inventory([(k, v["full_name"]) for k, v in faces.items()], expected)
-        need({p.stem[8:] for p in FONTS.glob("*.ttf")} == set(expected), "Unexpected TTF file")
+        inventory([(k, v["unique_id"]) for k, v in faces.items()], expected)
+        need(set(FONTS.glob("*/*.ttf")) == {FONTS / f.file for f in FACES}, "Unexpected TTF file")
     output = args.output or (None if args.available else EVIDENCE / "faces.json")
     if output:
         output.parent.mkdir(exist_ok=True, parents=True)

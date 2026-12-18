@@ -1,5 +1,5 @@
 [project]
 name = "dew-mono"
-version = "1.0.0"
+version = "1.1.0"
 requires-python = ">=3.12,<3.15"
 dependencies = ["fonttools", "uharfbuzz", "pillow", "freetype-py"]

@@ -19,7 +19,7 @@ import {
 } from "./components/ui/controls";
 import { files, names, type FileName } from "./samples";
 import { run, type Session, type Row } from "./terminal";
-import { family, widths } from "./specimen";
+import { family, sampleStyle, widths } from "./specimen";
 import { Icon } from "./icons";
 
 const languages = {
@@ -187,6 +187,7 @@ function Console(props: { name: Session; docs: typeof files; clear: (clear: () =
 
 export default function Playground() {
   const [width, setWidth] = createSignal("Normal");
+  const [comments, setComments] = createSignal<"Italic" | "Cursive">("Italic");
   const [size, setSize] = createSignal(16);
   const [healing, setHealing] = createSignal(true);
   const [ligatures, setLigatures] = createSignal(true);
@@ -223,6 +224,20 @@ export default function Playground() {
             ))}
           </NativeSelect>
           <SizeControl value={size()} change={setSize} />
+          <div class="comment-style">
+            Comments
+            <div class="segmented" role="group" aria-label="Comment style">
+              {(["Italic", "Cursive"] as const).map((name) => (
+                <button
+                  aria-pressed={comments() === name ? "true" : "false"}
+                  style={sampleStyle(name)}
+                  onClick={() => setComments(name)}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          </div>
           <Switch
             hint="Show code ligatures such as -> (calt)"
             value={ligatures()}
@@ -241,6 +256,7 @@ export default function Playground() {
         class="workbench"
         style={{
           "--family": family(width()),
+          "--comments": family(width(), comments()),
           "--size": size() + "px",
           "--features": `"TXTR" ${Number(healing())}, "calt" ${Number(ligatures())}`,
         }}

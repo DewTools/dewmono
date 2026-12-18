@@ -23,20 +23,33 @@ export function readPlan(root: string) {
   if (!/^\d+\.\d+\.\d+$/.test(version) || Object.keys(widths).length !== 5) {
     throw Error("Invalid Dew Mono version or widths in src/build-plan.toml");
   }
-  const faces = Object.entries(widths).flatMap(([width, { shape: cell, menu }]) =>
-    ["Regular", "Italic", "Bold", "BoldItalic"].map((style) => {
-      const suffix = (width === "Normal" ? "" : width) + (style === "Regular" ? "" : style) || "Regular";
-      return {
-        width,
-        cell,
-        menu,
-        style,
-        suffix,
-        file: "DewMono-" + suffix + ".ttf",
-        italic: style.includes("Italic"),
-        weight: style.includes("Bold") ? 700 : 400,
-      };
-    }),
+  const faces = ["Dew Mono", "Dew Mono Cursive"].flatMap((family) =>
+    Object.entries(widths).flatMap(([width, { shape: cell, menu }]) =>
+      ["Regular", "Italic", "Bold", "BoldItalic"].map((subfamily) => {
+        const companion = family === "Dew Mono Cursive";
+        const italic = subfamily.includes("Italic");
+        const prefix = family.replaceAll(" ", "");
+        const cut = width === "Normal" ? "" : width;
+        const key = prefix + "-" + (cut + (subfamily === "Regular" ? "" : subfamily) || "Regular");
+        const style = companion ? subfamily.replace("Italic", "Cursive") : subfamily;
+        return {
+          family,
+          subfamily,
+          key,
+          file: prefix + "/" + key + ".ttf",
+          width,
+          cell,
+          menu,
+          style,
+          suffix: cut + (style === "Regular" ? "" : style) || "Regular",
+          cssFamily: (companion ? "DewCursive" : "Dew") + width,
+          web: !companion || italic,
+          italic,
+          angle: italic ? (companion ? 11.8 : 15) : 0,
+          weight: subfamily.includes("Bold") ? 700 : 400,
+        };
+      }),
+    ),
   );
   return { version, faces, name: "DewMono-" + version };
 }
@@ -46,16 +59,16 @@ type Face = Plan["faces"][number];
 
 function verifyFont(data: Uint8Array, face: Face, version: string) {
   const font = create(data);
-  const family = "Dew Mono" + (face.width === "Normal" ? "" : " " + face.width);
+  const family = face.family + (face.width === "Normal" ? "" : " " + face.width);
   if (
     font.type !== "TTF" ||
     font.version !== "Version " + version ||
     font.familyName !== family ||
-    font.subfamilyName?.replaceAll(" ", "") !== face.style ||
+    font.subfamilyName?.replaceAll(" ", "") !== face.subfamily ||
     font["OS/2"].usWeightClass !== face.weight ||
     font["OS/2"].usWidthClass !== face.menu ||
     font.glyphForCodePoint(65).advanceWidth !== face.cell ||
-    font.italicAngle < 0 !== face.italic
+    Math.abs(font.italicAngle + face.angle) > 0.02
   ) {
     throw Error("Expected " + family + " " + face.style + " version " + version);
   }
@@ -90,9 +103,12 @@ export function readRelease(data: Uint8Array, plan: Plan) {
     const bytes = get("ttf/" + face.file);
     try {
       const font = verifyFont(bytes, face, plan.version);
-      const record = faces[face.suffix];
+      const record = faces[face.key];
       if (
         record?.version !== plan.version ||
+        record.file !== face.file ||
+        record.family !== face.family ||
+        record.angle !== face.angle ||
         record.sha256 !== hash(bytes) ||
         record.cell !== face.cell ||
         record.weight !== face.weight ||
@@ -110,7 +126,7 @@ export function readRelease(data: Uint8Array, plan: Plan) {
     Object.keys(faces).length !== fonts.size ||
     [...manifest].filter((n) => n.endsWith(".ttf")).length !== fonts.size
   ) {
-    throw Error("Expected exactly 20 faces in " + plan.name);
+    throw Error("Expected both families in full in " + plan.name);
   }
   return {
     fonts,
@@ -131,21 +147,24 @@ export function family(root: string, dev: boolean) {
   } catch (error) {
     throw Error("Check the release package " + path + " — " + error);
   }
-  const selected = plan.faces.map((face) => {
-    const local = join(root, "dist/ttf", face.file);
-    const packaged = release?.fonts.get(face.file);
-    let bytes = packaged;
-    if (dev && existsSync(local)) {
-      bytes = readFileSync(local);
-      try {
-        verifyFont(bytes, face, plan.version);
-      } catch (error) {
-        throw Error(local + " — " + error);
+  // Both families share their upright drawings. Only the two slants need separate web fonts.
+  const selected = plan.faces
+    .filter((face) => face.web)
+    .map((face) => {
+      const local = join(root, "dist/ttf", face.file);
+      const packaged = release?.fonts.get(face.file);
+      let bytes = packaged;
+      if (dev && existsSync(local)) {
+        bytes = readFileSync(local);
+        try {
+          verifyFont(bytes, face, plan.version);
+        } catch (error) {
+          throw Error(local + " — " + error);
+        }
       }
-    }
-    if (!bytes) throw Error("Missing " + local + " and " + path);
-    const sha = hash(bytes);
-    return { ...face, bytes, sha, preview: !packaged || hash(packaged) !== sha };
-  });
+      if (!bytes) throw Error("Missing " + local + " and " + path);
+      const sha = hash(bytes);
+      return { ...face, bytes, sha, preview: !packaged || hash(packaged) !== sha };
+    });
   return { version: plan.version, zip: plan.name + ".zip", release, selected };
 }

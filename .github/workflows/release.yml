@@ -44,7 +44,7 @@ jobs:
             echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)"
           } >> "$GITHUB_ENV"
 
-      - name: Build and verify 20 fonts, the release ZIP and the Worker
+      - name: Build and verify 40 fonts, the release ZIP and the Worker
         run: make check JOBS=2
 
       - name: Publish and verify the GitHub release
@@ -58,7 +58,7 @@ jobs:
           if ! gh release view "$tag" >/dev/null 2>&1; then
             gh release create "$tag" "font/dist/$ARCHIVE" --target "$GITHUB_SHA" --latest \
               --title "Dew Mono $tag" \
-              --notes "Download $ARCHIVE for all 20 TTFs, an offline specimen, installation instructions and checksums."
+              --notes "Download $ARCHIVE for Dew Mono and Dew Mono Cursive (20 fonts each), an offline specimen, installation instructions and checksums. Choose Dew Mono Cursive to keep the handwritten italics from version 1.0."
           fi
           gh release download "$tag" --pattern "$ARCHIVE" --output - | cmp - "font/dist/$ARCHIVE"
 

@@ -1,10 +1,17 @@
 # Dew Mono
 
-Dew Mono is a monospaced typeface for developers. Each of its five widths comes in Regular, Italic, Bold and Bold Italic. Switch styles without moving a column of code. The optional OpenType features `calt` and `TXTR` control code ligatures and texture healing independently.
+Dew Mono is a monospaced typeface for developers. Choose from five widths, two weights and three styles. Switching styles at the same width keeps code columns aligned.
+
+| Editor font family | Regular and bold | Italic and bold italic |
+| --- | --- | --- |
+| Dew Mono | Upright | Italic, a 15° slant of Upright |
+| Dew Mono Cursive | Upright | Cursive, the handwritten 11.8° design from version 1.0 |
+
+Both families support code ligatures (`calt`) and texture healing (`TXTR`) independently.
 
 [Download the latest release](https://github.com/DewTools/dewmono/releases/latest) · [Installation and editor settings](INSTALL.md)
 
-Extract the ZIP and open `specimen.html` to try the fonts offline. The archive includes all 20 TTFs, the license notices, a validation report and a SHA-256 manifest.
+Extract the ZIP and open `specimen.html` to try the fonts offline. The archive includes 20 TTFs per family, license notices, a validation report and a SHA-256 manifest. Install either family or both.
 
 ## Build from a clean checkout
 
@@ -17,7 +24,7 @@ npm --prefix landingpage run dev
 
 | Command | Result |
 | --- | --- |
-| `make fonts` | Generate and validate all faces, then assemble `font/dist/DewMono-1.0.0.zip`. |
+| `make fonts` | Generate and validate all faces, then assemble `font/dist/DewMono-1.1.0.zip`. |
 | `make build` | Build the fonts and the static Worker assets in `landingpage/dist/`. |
 | `make check` | Run the build, verify the Fontconfig collection and web fonts, and dry-run Wrangler. Requires Fontconfig. |
 | `make browser` | After the build, exercise the offline specimen, live preview, editor and terminals in Chrome. Set `CHROME_BIN` if needed. |

@@ -14,6 +14,9 @@ capital-c = "serifless"
 c = "serifless"
 capital-g = "toothless-rounded-serifless-hooked"
 
+[buildPlans.DewMono.variants.oblique]
+bar = "force-upright"
+
 [buildPlans.DewMono.variants.italic]
 a = "single-storey-top-cut-tailed"
 d = "tailed-serifless"
@@ -44,11 +47,14 @@ Condensed = { shape = 525, menu = 3, css = "condensed" }
 ExtraCondensed = { shape = 488, menu = 2, css = "extra-condensed" }
 UltraCondensed = { shape = 450, menu = 1, css = "ultra-condensed" }
 
+# Suffixes select drawings. Each family links its own slanted drawing as Italic.
 [buildPlans.DewMono.slopes]
-inherits = "buildPlans.IoskeleyMono"
+Upright = { angle = 0, shape = "upright", menu = "upright", css = "normal" }
+Italic = { angle = 15, shape = "oblique", menu = "italic", css = "italic" }
+Cursive = { angle = 11.8, shape = "italic", menu = "italic", css = "italic" }
 
 [buildPlans.DewMono.namingOverride]
-version = "1.0.0"
+version = "1.1.0"
 manufacturer = "Dew Mono project"
 description = "Dew Mono. Based on Ioskeley Mono and Iosevka."
 copyright = "Copyright 2015-2026 Renzhi Li, 2025 Ahmed Hatem, 2026 Dew Mono contributors."

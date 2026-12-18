@@ -13,8 +13,9 @@
     "test:browser": "node tests/browser.ts",
     "test:preview": "node tests/preview.ts",
     "dev:worker": "wrangler dev --local",
-    "deploy:check": "wrangler deploy --dry-run --outdir .cache/worker",
-    "deploy:built": "wrangler deploy",
+    "deploy:check": "wrangler deploy --env release --dry-run --outdir .cache/worker",
+    "deploy:built": "wrangler deploy --env release",
+    "deploy:domains": "wrangler triggers deploy --env \"\" --show-diff",
     "deploy": "npm run build && npm run deploy:built"
   },
   "dependencies": {

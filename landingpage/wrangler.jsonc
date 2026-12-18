@@ -8,6 +8,12 @@
     { "pattern": "mono.dew.tools", "zone_name": "dew.tools", "custom_domain": true },
     { "pattern": "www.mono.dew.tools", "zone_name": "dew.tools", "custom_domain": true }
   ],
+  "env": {
+    "release": {
+      "name": "dew-mono",
+      "routes": []
+    }
+  },
   "assets": {
     "directory": "./dist"
   }

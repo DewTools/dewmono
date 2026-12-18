@@ -109,8 +109,9 @@ jobs:
           fi
           font/.venv/bin/python font/scripts/release.py
 
-      - name: Deploy the verified site to Cloudflare Workers
+      - name: Deploy the site and verify both custom domains
         working-directory: landingpage
+        shell: bash
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -123,3 +124,18 @@ jobs:
           : "${CLOUDFLARE_ACCOUNT_ID:?Missing Cloudflare account ID}"
           : "${CLOUDFLARE_API_TOKEN:?Missing Cloudflare API token}"
           npm run deploy:built
+
+          # Allow the new Worker version to reach both hostnames.
+          for host in mono.dew.tools www.mono.dew.tools; do
+            for attempt in {1..12}; do
+              if curl -fsS --max-time 10 "https://$host/" | cmp -s dist/index.html -; then
+                echo "Verified $DEW_RELEASE_TAG on $host"
+                break
+              fi
+              if [[ "$attempt" == 12 ]]; then
+                echo "::error::$host did not serve the deployed index.html"
+                exit 1
+              fi
+              sleep 5
+            done
+          done

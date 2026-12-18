@@ -5,8 +5,8 @@
   "workers_dev": true,
   "preview_urls": true,
   "routes": [
-    { "pattern": "mono.dew.tools", "custom_domain": true },
-    { "pattern": "www.mono.dew.tools", "custom_domain": true }
+    { "pattern": "mono.dew.tools", "zone_name": "dew.tools", "custom_domain": true },
+    { "pattern": "www.mono.dew.tools", "zone_name": "dew.tools", "custom_domain": true }
   ],
   "assets": {
     "directory": "./dist"

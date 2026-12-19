@@ -19,6 +19,7 @@ endif
 	$(PYTHON) font/scripts/package.py
 
 check: build
+	$(MAKE) cli-check
 	$(PYTHON) font/scripts/check_collection.py
 	npm --prefix landingpage test
 	npm --prefix landingpage run deploy:check
@@ -29,3 +30,21 @@ browser:
 	node font/tests/browser/check.mjs --nerd
 	npm --prefix landingpage run test:preview
 	npm --prefix landingpage run test:browser
+
+.PHONY: themes cli cli-check cli-release
+
+themes:
+	$(PYTHON) themes/generate.py
+
+cli: themes
+	go build -o dist/dewmono ./cmd/dewmono
+
+cli-check: themes
+	$(PYTHON) -m unittest discover -s themes
+	go test ./...
+
+cli-release: themes
+	$(PYTHON) scripts/package_cli.py
+	$(PYTHON) scripts/check_installers.py
+	mkdir -p landingpage/dist
+	cp dist/install landingpage/dist/install

@@ -61,6 +61,21 @@ class ReleaseTest(unittest.TestCase):
     def publish(self):
         publish("v1.2.0", "commit", self.files)
 
+    def test_verify_cli_and_fonts_before_and_after_publication(self):
+        names = ["install", "SHA256SUMS", "dewmono-1.2.0.tgz"]
+        names.extend(f"dewmono-{os_name}-{arch}" for os_name in ("darwin", "linux")
+                     for arch in ("amd64", "arm64"))
+        for name in names:
+            path = self.files[0].parent / name
+            path.write_bytes(name.encode())
+            self.files.append(path)
+        self.publish()
+        self.assertEqual(set(self.assets), {p.name for p in self.files})
+        self.assertEqual(self.events.count("download"), 2 * len(self.files))
+        self.assets["install"] = b"wrong"
+        with self.assertRaisesRegex(ValueError, "Different bytes"):
+            self.publish()
+
     def test_interrupted_upload_resumes_and_published_retry_only_reads(self):
         self.failure = "nerd.zip"
         with self.assertRaises(subprocess.CalledProcessError):

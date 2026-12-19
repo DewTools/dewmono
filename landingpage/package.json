@@ -14,7 +14,7 @@
     "test:preview": "node tests/preview.ts",
     "dev:worker": "wrangler dev --local",
     "deploy:check": "wrangler deploy --env release --dry-run --outdir .cache/worker",
-    "deploy:built": "wrangler deploy --env release",
+    "deploy:built": "node scripts/installers.ts && wrangler deploy --env release",
     "deploy:domains": "wrangler triggers deploy --env \"\" --show-diff",
     "deploy": "npm run build && npm run deploy:built"
   },

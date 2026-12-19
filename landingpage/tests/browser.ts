@@ -1,3 +1,4 @@
+import catalog from "../../internal/bundle/data/catalog.json" with { type: "json" };
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -55,6 +56,54 @@ async function inspect(page: Page) {
     );
     return fonts[0].postScriptName;
   };
+}
+
+async function themes() {
+  const page = await chrome.newPage({ viewport: { width: 1360, height: 980 } });
+  check(page);
+  await page.goto(url);
+  await page.getByRole("link", { name: "Themes", exact: true }).click();
+  const section = page.locator("#themes");
+  const tool = section.getByLabel("Target tool");
+  const command = section.locator(".install-line code");
+  await section.waitFor();
+  assert.equal(await tool.locator("option").count(), 23);
+  assert.equal(await tool.inputValue(), "vscode");
+  await screenshot(page, "themes-desktop");
+  for (const app of ["VS Code", "OpenCode", "Terminal"]) {
+    await section.getByRole("button", { name: app, exact: true }).click();
+    for (const p of catalog.palettes) {
+      await section.getByRole("button", { name: p.name, exact: true }).click();
+      const colors = await section.locator(".theme-preview").evaluate(el => getComputedStyle(el).backgroundColor);
+      const rgb = p.canvas.slice(1).match(/../g)!.map(x => parseInt(x, 16));
+      assert.equal(colors, "rgb(" + rgb.join(", ") + ")");
+      assert.ok((await command.innerText()).endsWith("--use " + p.id));
+    }
+    await section.getByRole("button", { name: "Git diff" }).click();
+    assert.equal(await section.locator(".deleted").count(), 1);
+    assert.equal(await section.locator(".inserted").count(), 15);
+    await screenshot(page, "themes-" + app);
+    await section.getByRole("button", { name: "Git diff" }).click();
+    assert.match(await section.locator(".source-scroll").innerText(), /Windows GDI/);
+  }
+  await section.getByRole("button", { name: "curl" }).click();
+  for (const id of Object.keys(catalog.tools)) {
+    await tool.selectOption(id);
+    assert.equal(await command.innerText(), "curl -fsSL https://mono.dew.tools/install | sh -s -- theme install " + id + " --use rime-light");
+  }
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await section.getByRole("button", { name: "Copy" }).click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await command.innerText());
+  for (const width of [320, 375, 768]) {
+    await page.setViewportSize({ width, height: 800 });
+    await settle(page);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    if (width === 375) await screenshot(page, "themes-phone");
+  }
+  await page.getByRole("link", { name: "Font", exact: true }).click();
+  await page.locator("#playground").waitFor();
+  await page.close();
+  console.log("Theme previews, palettes, diffs, clipboard and 23 install targets passed.");
 }
 
 async function specimens(page: Page) {
@@ -433,6 +482,7 @@ async function unavailable() {
 try {
   const page = await chrome.newPage({ viewport: { width: 1440, height: 960 } });
   check(page);
+  await themes();
   await specimens(page);
   await interaction(page);
   await unavailable();

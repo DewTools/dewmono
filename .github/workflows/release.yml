@@ -67,6 +67,10 @@ jobs:
           version: "0.13.9"
           require-checksums: true
 
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+
       - name: Select a release tag for this push
         run: |
           version=$(cd font && python3 -c 'from scripts.build import VERSION; print(VERSION)')
@@ -94,6 +98,9 @@ jobs:
       - name: Check 80 fonts, both ZIPs and the Worker
         run: make check PREBUILT_FONTS=1
 
+      - name: Build and verify the four CLI binaries and both installers
+        run: make cli-release
+
       - name: Test both extracted editions and the website in Chrome
         env:
           CHROME_BIN: /usr/bin/google-chrome
@@ -118,7 +125,7 @@ jobs:
         run: |
           if [[ -z "$CLOUDFLARE_ACCOUNT_ID" && -z "$CLOUDFLARE_API_TOKEN" ]]; then
             echo "::warning::Worker deployment skipped. Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN."
-            echo "Fonts released. Worker deployment skipped because Cloudflare secrets are missing." >> "$GITHUB_STEP_SUMMARY"
+            echo "Fonts and CLI released. Worker deployment skipped because Cloudflare secrets are missing." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           : "${CLOUDFLARE_ACCOUNT_ID:?Missing Cloudflare account ID}"

@@ -1,6 +1,6 @@
 # Dew Mono landing page
 
-The SolidJS and Vite site includes an editable code sample, two simulated terminals, width comparisons and a glyph viewer. All edits and commands stay in the browser.
+The SolidJS and Vite site has two sections. **Font** (`#font`) includes an editable code sample, two simulated terminals, width comparisons and a glyph viewer. **Themes** (`#themes`) uses the [shared catalog](../internal/bundle/data/catalog.json) to preview Python and a Git diff in VS Code, OpenCode and a terminal. The tool picker at `#install` copies an installation command. All edits and simulated commands stay in the browser.
 
 ## Local development
 
@@ -24,5 +24,7 @@ npm run dev:worker -- --ip 127.0.0.1 --port 8793
 The browser checks use headless Chrome. Set `CHROME_BIN` to the executable if needed. To test the local Worker in a second terminal, run `DEW_TEST_URL=http://127.0.0.1:8793 npm run test:browser`. Set `DEW_EVIDENCE` to a directory to save screenshots and shaping measurements.
 
 The [release workflow](../.github/workflows/release.yml) deploys the checked `dist/` directory to the existing `dew-mono` Worker and compares the live HTML on both custom domains with the build. The [Wrangler release environment](wrangler.jsonc) sets `routes: []` so site updates leave the domain bindings in place without requiring zone access. For a manual deployment, set `DEW_RELEASE_TAG` to the published tag matching your archive and run `npm run deploy` in an authenticated Cloudflare session.
+
+`deploy:built` runs [installer verification](scripts/installers.ts) before Wrangler. It downloads the public binaries, shell launcher and npm tarball for the same tag and checks them against the release checksums. Missing or private releases hide the install commands. A checksum mismatch stops deployment. The short `npx dewmono` command appears when the latest npm package matches the release byte for byte. Otherwise npx uses the verified, versioned tarball served by the site. Local Vite previews show both command formats without fetching a release.
 
 To provision or change the custom domains, use a Cloudflare session with access to the `dew.tools` zone. Run `npm run deploy:domains -- --dry-run` to review the trigger changes, then `npm run deploy:domains` to apply them without uploading site assets.

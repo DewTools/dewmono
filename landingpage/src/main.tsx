@@ -1,12 +1,13 @@
 import { render } from "@solidjs/web";
 import { createSignal, createEffect, onCleanup, Show } from "solid-js";
 import { Icon } from "./icons";
+import Themes from "./Themes";
 import Playground from "./Playground";
 import { release, previews, sampleStyle, slopes, styles, widths, type Slope } from "./specimen";
 import { valley } from "./valley";
 import "./app.css";
 
-function Header(props: { toggle: () => void; dark: boolean }) {
+function Header(props: { toggle: () => void; dark: boolean; themes: boolean }) {
   return (
     <header id="top">
       <div class="wrap flex items-center justify-between">
@@ -15,15 +16,23 @@ function Header(props: { toggle: () => void; dark: boolean }) {
           Dew Mono <small>v{release.version}</small>
         </a>
         <nav class="flex items-center" aria-label="Sections">
-          <a href="#playground">Playground</a>
-          <a href="#widths">Widths</a>
-          <a href="#glyphs">Glyphs</a>
+          <a href="#font" aria-current={!props.themes ? "page" : undefined}>
+            Font
+          </a>
+          <a href="#themes" aria-current={props.themes ? "page" : undefined}>
+            Themes
+          </a>
         </nav>
         <div class="actions">
           <button class="icon" aria-label={props.dark ? "Light theme" : "Dark theme"} onClick={props.toggle}>
             <Icon name={props.dark ? "sun" : "moon"} size={20} />
           </button>
-          <Download />
+          <Show when={props.themes} fallback={<Download />}>
+            <a class="download" href="#install">
+              <Icon name="terminal" size={17} />
+              Install
+            </a>
+          </Show>
         </div>
       </div>
     </header>
@@ -215,6 +224,17 @@ function Glyphs() {
 }
 
 function App() {
+  const isThemes = () => ["#themes", "#install"].includes(location.hash);
+  const [themes, setThemes] = createSignal(isThemes());
+  const navigate = () => {
+    setThemes(isThemes());
+    requestAnimationFrame(() => {
+      if (location.hash === "#install") document.getElementById("install")?.scrollIntoView();
+      else if (["#font", "#themes", "#top", ""].includes(location.hash)) window.scrollTo(0, 0);
+    });
+  };
+  window.addEventListener("hashchange", navigate);
+  onCleanup(() => window.removeEventListener("hashchange", navigate));
   const [dark, setDark] = createSignal(false);
   const [error, setError] = createSignal("");
   const fail = (event: FontFaceSetLoadEvent) => {
@@ -234,6 +254,7 @@ function App() {
   return (
     <>
       <Header
+        themes={themes()}
         dark={dark()}
         toggle={() => {
           document.documentElement.classList.toggle("dark", !dark());
@@ -250,39 +271,46 @@ function App() {
         <aside role="alert">{error()}</aside>
       </Show>
       <main>
-        <Hero dark={dark()} />
-        <div class="wrap">
-          <Playground />
-          <Widths />
-          <Glyphs />
-          <section id="release">
-            <div class="tool-row">
-              <h2>
-                <i>//</i> Dew Mono v{release.version}
-              </h2>
-              <Download />
-            </div>
-            <p>
-              Choose <strong>Standard</strong> for the original symbol widths or <strong>Nerd</strong> for
-              terminal icons and single-cell symbols. You can install both editions side by side.
-            </p>
-            <p>Each ZIP includes 40 fonts. Choose Dew Mono or Dew Mono Nerd for slanted italics.
-              Choose the Cursive family in either edition for handwritten italics.</p>
-            <div class="notes">
-              {release.notes.map((note) => (
-                <a href={note.url} target="_blank" rel="noopener">
-                  {note.file === "INSTALL.md" ? "Installation" : note.file.split(".")[0] + " license"}{" "}
-                  <Icon name="external" size={14} />
-                </a>
-              ))}
-            </div>
-          </section>
+        <div id="font" hidden={themes()}>
+          <Hero dark={dark()} />
+          <div class="wrap">
+            <Playground />
+            <Widths />
+            <Glyphs />
+            <section id="release">
+              <div class="tool-row">
+                <h2>
+                  <i>//</i> Dew Mono v{release.version}
+                </h2>
+                <Download />
+              </div>
+              <p>
+                Choose <strong>Standard</strong> for the original symbol widths or <strong>Nerd</strong> for
+                terminal icons and single-cell symbols. You can install both editions side by side.
+              </p>
+              <p>
+                Each ZIP includes 40 fonts. Choose Dew Mono or Dew Mono Nerd for slanted italics. Choose the
+                Cursive family in either edition for handwritten italics.
+              </p>
+              <div class="notes">
+                {release.notes.map((note) => (
+                  <a href={note.url} target="_blank" rel="noopener">
+                    {note.file === "INSTALL.md" ? "Installation" : note.file.split(".")[0] + " license"}{" "}
+                    <Icon name="external" size={14} />
+                  </a>
+                ))}
+              </div>
+            </section>
+          </div>
         </div>
+        <Show when={themes()}>
+          <Themes />
+        </Show>
       </main>
       <footer>
         <div class="wrap">
           <span>Dew Mono · SIL Open Font License 1.1</span>
-          <a href="#top">
+          <a href={themes() ? "#themes" : "#top"} onClick={() => window.scrollTo(0, 0)}>
             Back to top <Icon name="up" size={14} />
           </a>
         </div>

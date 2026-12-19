@@ -1,4 +1,4 @@
-"""Publish the verified pair atomically, resuming only drafts for this exact commit."""
+"""Publish the verified fonts and CLI atomically, resuming only drafts for this exact commit."""
 import json
 import os
 from pathlib import Path
@@ -35,7 +35,8 @@ def publish(tag, commit, files):
         notes = (f"Download {files[0].name} for the original symbol widths or {files[1].name} "
                  "for Nerd Fonts icons and single-cell terminal symbols. Each ZIP includes 40 fonts, "
                  "an offline specimen, installation instructions and checksums. Install either edition "
-                 "or both. Choose the Cursive family for handwritten italics.")
+                 "or both. Choose the Cursive family for handwritten italics. "
+                 "The dewmono executables include all six themes. Verify the download against SHA256SUMS.")
         gh("create", tag, "--draft", "--target", commit, "--title", f"Dew Mono {tag}", "--notes", notes)
         release = view(tag)
     if release["tagName"] != tag or release["targetCommitish"] != commit:
@@ -64,11 +65,17 @@ def publish(tag, commit, files):
 if __name__ == "__main__":
     tag, commit = os.environ["DEW_RELEASE_TAG"], os.environ["GITHUB_SHA"]
     files = [ROOT / "dist" / f"{prefix}-{VERSION}.zip" for prefix in ("DewMono", "DewMonoNerd")]
+    cli = ROOT.parent / "dist"
+    files.extend(cli / f"dewmono-{os_name}-{arch}" for os_name in ("darwin", "linux")
+                 for arch in ("amd64", "arm64"))
+    files.extend([cli / "SHA256SUMS", cli / "install", cli / f"dewmono-{tag.removeprefix('v')}.tgz"])
+    if not all(path.is_file() for path in files):
+        raise SystemExit("Build all release assets with make cli-release before publishing")
     try:
         publish(tag, commit, files)
     except subprocess.CalledProcessError as error:
         raise SystemExit(error.stderr) from error
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as summary:
-        print(f"## {tag} at {commit}\n\nBoth packages passed validation and download verification.\n", file=summary)
+        print(f"## {tag} at {commit}\n\nAll release assets passed validation and download verification.\n", file=summary)
         for path in files:
             print(f"- {path.name} SHA-256 {sha(path)}", file=summary)
